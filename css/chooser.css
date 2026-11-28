@@ -19,19 +19,23 @@ main { position: relative; z-index: 1; width: min(960px, 100%); text-align: cent
 @keyframes drift-b { to { transform: translate(-12vw, 14vh) scale(.9); } }
 @keyframes drift-c { to { transform: translate(-10vw, -8vh) scale(1.15); } }
 
-/* a faint perspective grid "floor", slowly sliding toward you */
+/* a faint perspective grid "floor", slowly sliding toward you. The grid is an inner layer one cell taller that
+   slides one cell (transform), so it loops seamlessly without redrawing every frame. */
 .floor {
-  position: absolute; left: -50%; right: -50%; bottom: -10%; height: 55%;
+  position: absolute; left: -50%; right: -50%; bottom: -10%; height: 55%; overflow: hidden;
+  transform: perspective(520px) rotateX(62deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, .55) 40%, transparent 85%);
+  mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, .55) 40%, transparent 85%);
+}
+.floor::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -64px; bottom: 0;
   background-image:
     linear-gradient(rgba(232, 197, 71, .16) 1px, transparent 1px),
     linear-gradient(90deg, rgba(232, 197, 71, .12) 1px, transparent 1px);
   background-size: 64px 64px;
-  transform: perspective(520px) rotateX(62deg); transform-origin: 50% 100%;
-  -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, .55) 40%, transparent 85%);
-  mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, .55) 40%, transparent 85%);
-  animation: floor 6s linear infinite;
+  will-change: transform; animation: floor 6s linear infinite;
 }
-@keyframes floor { to { background-position: 0 64px, 0 0; } }
+@keyframes floor { to { transform: translateY(64px); } }
 
 /* gold dust (spans added by js/chooser.js) */
 .dust i {
@@ -58,15 +62,18 @@ main { position: relative; z-index: 1; width: min(960px, 100%); text-align: cent
 }
 /* the shine is clipped to the logo's own shape */
 .logo-shine {
-  position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .85) 48%, rgba(255, 240, 190, .5) 52%, transparent 62%) no-repeat;
-  background-size: 250% 100%; background-position: 150% 0;
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen;
   -webkit-mask: url(../img/logo.png) center / contain no-repeat; mask: url(../img/logo.png) center / contain no-repeat;
-  mix-blend-mode: screen; animation: shine 6.5s ease-in-out 1.6s infinite;
+}
+.logo-shine::before {   /* the light band slides across (transform: no redraw every frame) */
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%;
+  background: linear-gradient(105deg, transparent 10%, rgba(255, 255, 255, .85) 45%, rgba(255, 240, 190, .5) 55%, transparent 90%);
+  transform: translateX(-110%); will-change: transform;
+  animation: shine 6.5s ease-in-out 1.6s infinite;
 }
 @keyframes logo-in { 0% { opacity: 0; transform: translateY(18px) scale(.92); filter: blur(8px); } 100% { opacity: 1; transform: none; filter: none; } }
 @keyframes float { 50% { transform: translateY(-8px); } }
-@keyframes shine { 0% { background-position: 150% 0; } 35%, 100% { background-position: -60% 0; } }
+@keyframes shine { 0% { transform: translateX(-110%); } 35%, 100% { transform: translateX(240%); } }
 
 /* "— Choose a tournament —" */
 .chooser-lead {
@@ -149,14 +156,14 @@ main { position: relative; z-index: 1; width: min(960px, 100%); text-align: cent
 .choice.holo:hover .art img { box-shadow: 0 10px 24px rgba(0, 0, 0, .6), 0 0 18px rgba(110, 140, 255, .35); }
 .choice.wastes:hover .art img { box-shadow: 0 10px 24px rgba(0, 0, 0, .6), 0 0 18px rgba(232, 197, 71, .3); }
 
-/* Hologram card: faint scanlines drifting down */
+/* Hologram card: faint scanlines drifting down (a 40px taller layer sliding 40px: moves, no redraw) */
 .scan {
-  position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .5;
+  position: absolute; left: 0; right: 0; top: -40px; height: calc(100% + 40px); z-index: 1; pointer-events: none; opacity: .5;
   background: repeating-linear-gradient(180deg, rgba(140, 165, 255, .05) 0 1px, transparent 1px 4px);
   -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 75%); mask-image: linear-gradient(90deg, transparent 30%, #000 75%);
-  animation: scan 3s linear infinite;
+  will-change: transform; animation: scan 3s linear infinite;
 }
-@keyframes scan { to { background-position: 0 40px; } }
+@keyframes scan { to { transform: translateY(40px); } }
 
 .chooser-note { margin-top: 26px; color: var(--muted); font-size: 13px; animation: fade-up .8s ease-out 1.2s both; }
 .chooser-note code { color: var(--text); }
@@ -169,11 +176,12 @@ main { position: relative; z-index: 1; width: min(960px, 100%); text-align: cent
   .art { right: 4px; bottom: 6px; transform: scale(.75); transform-origin: right bottom; }
   .chooser-lead { gap: 10px; font-size: 12px; letter-spacing: .2em; white-space: nowrap; }
   .lead-line { flex-basis: 36px; }
+  .scan { display: none; }   /* fewer moving parts on phones */
 }
 
 /* people who ask their device for less motion: everything still, no tilt */
 @media (prefers-reduced-motion: reduce) {
-  .glow, .floor, .dust, .logo-shine, .scan { animation: none !important; }
+  .glow, .floor::before, .dust, .logo-shine::before, .scan { animation: none !important; }
   .dust { display: none; }
   .logo-wrap, .chooser-lead, .lead-line, .choice, .art img, .chooser-note { animation: none !important; }
   .choice { transform: none !important; }

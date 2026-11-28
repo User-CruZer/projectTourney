@@ -1,0 +1,131 @@
+/*
+ * Decoration + motion for the control pages (wastes.html, hologram.html). Layers added by js/decor.js.
+ * Kept light on purpose: these pages run the match, often on a phone. Nothing here moves the roster tiles
+ * under a finger, and nothing replays when the page redraws (every few seconds).
+ * Whimpering Wastes = warm gold (body.decor-ww), Hologram = cool blue + scanlines (body.decor-holo).
+ */
+body.decor { --accent: var(--gold); --accent-2: rgba(232, 197, 71, .35); background: #070707; }
+body.decor-holo { --accent: #8ca5ff; --accent-2: rgba(110, 140, 255, .32); }
+
+/* ---------- background ---------- */
+.decor-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.decor-bg .glow { position: absolute; border-radius: 50%; filter: blur(100px); opacity: .32; will-change: transform; }
+.decor-bg .g1 { width: 50vw; height: 50vw; left: -14vw; top: -20vw; background: radial-gradient(circle, rgba(232, 197, 71, .5), transparent 65%); animation: d-drift-a 30s ease-in-out infinite alternate; }
+.decor-bg .g2 { width: 44vw; height: 44vw; right: -16vw; bottom: -18vw; background: radial-gradient(circle, var(--accent-2), transparent 65%); animation: d-drift-b 36s ease-in-out infinite alternate; }
+.decor-holo .decor-bg .g1 { background: radial-gradient(circle, rgba(110, 140, 255, .45), transparent 65%); }
+.decor-holo .decor-bg .g2 { background: radial-gradient(circle, rgba(232, 197, 71, .3), transparent 65%); }
+@keyframes d-drift-a { to { transform: translate(12vw, 14vh) scale(1.1); } }
+@keyframes d-drift-b { to { transform: translate(-10vw, -12vh) scale(.92); } }
+/* Hologram: faint scanlines drifting down. The layer is 40px taller and slides 40px (a whole number of lines),
+   so it loops seamlessly; moving it (transform) is done by the graphics chip, no redraw every frame. */
+.decor-bg .scan {
+  position: absolute; left: 0; right: 0; top: -40px; height: calc(100% + 40px); opacity: .55;
+  background: repeating-linear-gradient(180deg, rgba(140, 165, 255, .035) 0 1px, transparent 1px 4px);
+  will-change: transform; animation: d-scan 4s linear infinite;
+}
+@keyframes d-scan { to { transform: translateY(40px); } }
+/* a few specks of dust rising */
+.decor-bg .dust i {
+  position: absolute; bottom: -10px; width: var(--s, 2px); height: var(--s, 2px); border-radius: 50%; opacity: 0;
+  background: #ffe9a6; box-shadow: 0 0 6px 1px var(--accent-2);
+  animation: d-rise var(--d, 16s) linear var(--delay, 0s) infinite;
+}
+.decor-holo .decor-bg .dust i { background: #d6e0ff; }
+@keyframes d-rise { 12%, 85% { opacity: var(--o, .5); } 100% { opacity: 0; transform: translate(var(--dx, 0), -105vh); } }
+/* the page content sits above the background */
+body.decor > .topbar, body.decor > .statusbar, body.decor > .layout { position: relative; z-index: 1; }
+
+/* ---------- header ---------- */
+body.decor > .topbar { background: linear-gradient(180deg, rgba(10, 10, 10, .9), rgba(10, 10, 10, .55)); border-bottom-color: transparent; }
+body.decor > .topbar::after {   /* a thin accent line under the header */
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--gold) 70%, transparent); opacity: .45;
+}
+#brand.has-logo { position: relative; display: inline-block; }
+.brand-shine {   /* a light sweeping over the logo now and then, clipped to the logo's shape */
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen;
+  -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
+}
+.brand-shine::before {   /* the light band slides across (transform: no redraw every frame) */
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%;
+  background: linear-gradient(105deg, transparent 10%, rgba(255, 255, 255, .9) 45%, rgba(255, 240, 190, .5) 55%, transparent 90%);
+  transform: translateX(-110%); will-change: transform;
+  animation: d-shine 7s ease-in-out 1.5s infinite;
+}
+@keyframes d-shine { 0% { transform: translateX(-110%); } 30%, 100% { transform: translateX(240%); } }
+.topnav a.here { box-shadow: 0 0 14px rgba(232, 197, 71, .45); animation: d-tab 3.2s ease-in-out infinite; }
+@keyframes d-tab { 50% { box-shadow: 0 0 22px rgba(232, 197, 71, .65); } }
+
+/* ---------- turn banner: a soft pulse in the colour of whoever's turn it is; slides in when the turn changes ---------- */
+body.decor .turn-label { position: relative; transition: background .3s, color .3s, border-color .3s; }
+body.decor .turn-label.A { animation: d-pulse-a 2.4s ease-in-out infinite; }
+body.decor .turn-label.B { animation: d-pulse-b 2.4s ease-in-out infinite; }
+body.decor .turn-label.done { box-shadow: 0 0 18px rgba(143, 194, 90, .3); }
+@keyframes d-pulse-a { 50% { box-shadow: 0 0 0 3px rgba(242, 242, 242, .18), 0 0 22px rgba(242, 242, 242, .35); } }
+@keyframes d-pulse-b { 50% { box-shadow: 0 0 0 3px rgba(159, 180, 201, .2), 0 0 22px rgba(159, 180, 201, .4); } }
+/* the class sits on the status bar (js/control.js rewrites the banner's own classes on every redraw) */
+body.decor .statusbar.turn-in .turn-label { animation: d-turn-in .55s cubic-bezier(.2, 1.3, .4, 1), d-pulse-a 2.4s ease-in-out .55s infinite; }
+body.decor .statusbar.turn-in .turn-label.B { animation: d-turn-in .55s cubic-bezier(.2, 1.3, .4, 1), d-pulse-b 2.4s ease-in-out .55s infinite; }
+body.decor .statusbar.turn-in .turn-label.done { animation: d-turn-in .55s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes d-turn-in { 0% { opacity: 0; transform: translateX(-24px) scale(.96); filter: blur(4px); } 100% { opacity: 1; transform: none; filter: none; } }
+
+/* ---------- cards: an accent edge, a gentle fade-in when the page opens, a soft glow on hover (desktop) ---------- */
+body.decor .card {
+  position: relative; background: rgba(17, 17, 17, .9);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gold) 45%, transparent), 0 14px 34px rgba(0, 0, 0, .35);
+  transition: border-color .25s, box-shadow .25s;
+  animation: d-card-in .7s cubic-bezier(.2, 1, .3, 1) backwards;
+}
+body.decor .side .card:nth-child(1) { animation-delay: .08s; }
+body.decor .side .card:nth-child(2) { animation-delay: .16s; }
+body.decor .side .card:nth-child(3) { animation-delay: .24s; }
+body.decor .side .card:nth-child(n+4) { animation-delay: .32s; }
+@keyframes d-card-in { from { opacity: 0; transform: translateY(14px); } }
+@media (hover: hover) and (pointer: fine) {
+  body.decor .card:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gold) 60%, transparent), 0 16px 40px rgba(0, 0, 0, .45), 0 0 26px color-mix(in srgb, var(--accent) 12%, transparent); }
+}
+
+/* ---------- roster: selected resonators shimmer (no movement of the tile itself) ---------- */
+body.decor .res.selected { overflow: hidden; }
+body.decor .res.selected::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 240, 190, .22), transparent); transform: skewX(-18deg);
+  animation: d-shimmer 2.2s ease-in-out infinite;
+}
+@keyframes d-shimmer { 0% { left: -60%; } 60%, 100% { left: 130%; } }
+
+/* ---------- lock button: breathing glow + shine once something is chosen ---------- */
+body.decor .lock-btn { position: relative; overflow: hidden; transition: transform .15s, box-shadow .2s, opacity .2s; }
+body.decor .lock-btn:not(:disabled) { animation: d-breathe 1.8s ease-in-out infinite; }
+body.decor .lock-btn.ban:not(:disabled) { animation-name: d-breathe-ban; }
+body.decor .lock-btn:not(:disabled)::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -50%; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent); transform: skewX(-18deg);
+  animation: d-btn-shine 2.6s ease-in-out .4s infinite;
+}
+body.decor .lock-btn:not(:disabled):active { transform: scale(.97); }
+@keyframes d-breathe { 50% { box-shadow: 0 0 0 4px rgba(242, 242, 242, .14), 0 0 26px rgba(242, 242, 242, .38); } }
+@keyframes d-breathe-ban { 50% { box-shadow: 0 0 0 4px rgba(229, 72, 77, .2), 0 0 26px rgba(229, 72, 77, .5); } }
+@keyframes d-btn-shine { 0% { left: -50%; } 45%, 100% { left: 130%; } }
+
+/* ---------- "Confirm winner" glows when it's ready ---------- */
+body.decor #bk-confirm:not(:disabled) { animation: d-confirm 2s ease-in-out infinite; }
+@keyframes d-confirm { 50% { box-shadow: 0 0 0 3px rgba(232, 197, 71, .22), 0 0 24px rgba(232, 197, 71, .5); } }
+
+/* ---------- toasts slide up ---------- */
+body.decor .toast { animation: d-toast .35s cubic-bezier(.2, 1.3, .4, 1); }
+body.decor .toast.again { animation: d-toast-again .3s ease-out; }
+@keyframes d-toast { from { opacity: 0; transform: translate(-50%, 18px) scale(.96); } }
+@keyframes d-toast-again { 40% { transform: translate(-50%, 0) scale(1.04); } }
+
+/* ---------- small screens / reduced motion ---------- */
+@media (max-width: 700px) {
+  .decor-bg .glow { filter: blur(70px); opacity: .26; }
+  .decor-bg .dust, .decor-bg .scan { display: none; }   /* fewer moving parts on phones (battery, heat) */
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-bg .glow, .decor-bg .scan, .brand-shine::before, .topnav a.here { animation: none !important; }
+  .decor-bg .dust { display: none; }
+  body.decor .turn-label, body.decor .card, body.decor .res.selected::after, body.decor .lock-btn,
+  body.decor .lock-btn::after, body.decor #bk-confirm, body.decor .toast { animation: none !important; }
+}
