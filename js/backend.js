@@ -39,6 +39,7 @@
         body: JSON.stringify(op),
       });
       const data = await res.json();
+      failsInARow = 0;                           // the server answered: we're connected
       if (data.state) emit(data.state);
       if (!data.ok) throw new Error(data.error || 'Request failed');
       return data.state;
@@ -64,12 +65,35 @@
       listeners.forEach((cb) => cb(state));
     }
 
+    // One polling loop only. Each check gets a number; a newer check takes over and an older one that answers
+    // late is dropped (it doesn't schedule another round). Before this, coming back to the page while a check was
+    // running started a second loop, then a third… — phones (unlock, app switching) piled up requests until
+    // Apps Script slowed down and the page kept showing "Reconnecting…".
+    let gen = 0, inFlight = false, startedAt = 0, startedHidden = false, failsInARow = 0;
+    const status = (s) => global.dispatchEvent(new CustomEvent('backend-status', { detail: s }));
+
     async function poll() {
+      const my = ++gen;
+      clearTimeout(timer);
+      inFlight = true; startedAt = Date.now(); startedHidden = document.hidden;
+      const hiddenAtStart = startedHidden;
+      let ok = false;
       try {
-        emit(await getState());
-        global.dispatchEvent(new CustomEvent('backend-status', { detail: 'live' }));
+        const state = await getState();
+        if (my !== gen) return;                  // a newer check took over
+        emit(state);
+        ok = true;
       } catch (e) {
-        global.dispatchEvent(new CustomEvent('backend-status', { detail: 'offline' }));
+        if (my !== gen) return;
+      }
+      inFlight = false;
+      if (ok) {
+        failsInARow = 0;
+        status('live');
+      } else if (!hiddenAtStart && !document.hidden) {
+        // A check that ran while the page was in the background (phone locked, another app) doesn't count,
+        // and a single slow/failed check isn't an outage: "Reconnecting…" only after 2 in a row.
+        if (++failsInARow >= 2) status('offline');
       }
       const delay = document.hidden ? cfg.POLL_MS * 4 : cfg.POLL_MS;
       timer = setTimeout(poll, delay);
@@ -77,11 +101,13 @@
 
     function subscribe(cb) {
       listeners.push(cb);
-      if (!timer) {
+      if (!gen) {
         poll();
         // Hidden pages (and OBS sources in another scene) poll slowly; catch up as soon as they show.
+        // A check still running is kept, unless it began in the background or is stuck (the phone froze it).
         document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) { clearTimeout(timer); poll(); }
+          if (document.hidden) return;
+          if (!inFlight || startedHidden || Date.now() - startedAt > 4000) poll();
         });
       }
     }
