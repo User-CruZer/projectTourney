@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Caster frame — HoloWastes</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/theme.css" />
+<!--
+  Source for caster-frame.png: a 1920x1080 transparent PNG with two frames for
+  FugiTech Reactive Images (Discord PNGTuber avatars).
+
+  Names come from the URL: caster-frame.html?a=Name%201&b=Name%202
+  The window inside each frame is fully transparent. In OBS, put this PNG on
+  top of the overlay and the Reactive browser sources on top of this PNG,
+  one inside each window:
+    left window  x=64,   y=618, 340 x 340
+    right window x=1516, y=618, 340 x 340
+-->
+  <style>
+    html, body { margin: 0; width: 1920px; height: 1080px; background: transparent; overflow: hidden; font-family: var(--font); }
+    .slot { position: absolute; top: 618px; width: 340px; }
+    .slot.A { left: 64px; --acc: var(--a); }
+    .slot.B { left: 1516px; --acc: var(--b); }
+
+    /* transparent window with a thin outline and gold corner brackets */
+    .win {
+      position: relative; width: 340px; height: 340px; box-sizing: border-box;
+      border: 1px solid rgba(242, 242, 242, .18); border-radius: 6px;
+    }
+    .win i { position: absolute; width: 34px; height: 34px; border: 0 solid var(--gold); }
+    .win i:nth-child(1) { left: -5px;  top: -5px;    border-left-width: 3px;  border-top-width: 3px;    border-top-left-radius: 8px; }
+    .win i:nth-child(2) { right: -5px; top: -5px;    border-right-width: 3px; border-top-width: 3px;    border-top-right-radius: 8px; }
+    .win i:nth-child(3) { left: -5px;  bottom: -5px; border-left-width: 3px;  border-bottom-width: 3px; border-bottom-left-radius: 8px; }
+    .win i:nth-child(4) { right: -5px; bottom: -5px; border-right-width: 3px; border-bottom-width: 3px; border-bottom-right-radius: 8px; }
+
+    /* name plate, styled like the overlay's .panel */
+    .plate {
+      margin-top: 12px; height: 62px; box-sizing: border-box;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+      display: flex; flex-direction: column; justify-content: center; padding: 0 18px;
+    }
+    .A .plate { border-left: 4px solid var(--acc); }
+    .B .plate { border-right: 4px solid var(--acc); text-align: right; }
+    .plate { position: relative; }
+
+    /* ---------- decorations ---------- */
+    /* soft gold glow on the corner brackets */
+    .win i { filter: drop-shadow(0 0 6px rgba(232, 197, 71, .55)); }
+
+    /* tick marks running down the outer edge of the window */
+    .ticks { position: absolute; top: 60px; bottom: 60px; width: 10px;
+             background: repeating-linear-gradient(180deg, rgba(232, 197, 71, .7) 0 2px, transparent 2px 14px); }
+    .A .ticks { left: -22px; }
+    .B .ticks { right: -22px; }
+
+    /* small diamonds at the middle of the top and bottom edges */
+    .dia { position: absolute; left: 50%; width: 10px; height: 10px; margin-left: -5px;
+           background: var(--gold); transform: rotate(45deg); box-shadow: 0 0 10px rgba(232, 197, 71, .7); }
+    .dia.t { top: -6px; }
+    .dia.b { bottom: -6px; }
+
+    /* gold line fading out from the plate towards the centre, ending in a diamond */
+    .rail { position: absolute; top: 50%; width: 220px; height: 2px; }
+    .A .rail { left: calc(100% + 14px); background: linear-gradient(90deg, var(--gold), transparent); }
+    .B .rail { right: calc(100% + 14px); background: linear-gradient(270deg, var(--gold), transparent); }
+    .rail::before { content: ''; position: absolute; top: -4px; width: 8px; height: 8px; background: var(--gold); transform: rotate(45deg); }
+    .A .rail::before { left: -4px; }
+    .B .rail::before { right: -4px; }
+
+    /* chevrons + mic icon on the plate */
+    .chev { position: absolute; top: 50%; transform: translateY(-50%); display: flex; gap: 3px; }
+    .A .chev { right: 16px; }
+    .B .chev { left: 16px; transform: translateY(-50%) scaleX(-1); }
+    .chev b { width: 8px; height: 14px; background: var(--gold); clip-path: polygon(0 0, 45% 0, 100% 50%, 45% 100%, 0 100%, 55% 50%); }
+    .chev b:nth-child(1) { opacity: .3; } .chev b:nth-child(2) { opacity: .6; }
+    .tag svg { width: 10px; height: 12px; vertical-align: -1px; margin: 0 6px; fill: var(--gold); }
+    .live { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ban);
+            box-shadow: 0 0 8px var(--ban); vertical-align: 1px; }
+
+    /* faint backing glow behind the plate */
+    .plate::after { content: ''; position: absolute; inset: -1px; border-radius: 6px; pointer-events: none;
+                    box-shadow: 0 0 24px rgba(232, 197, 71, .12), inset 0 1px 0 rgba(255, 255, 255, .06); }
+
+    .tag { font-size: 11px; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: var(--gold); }
+    .name { font-size: 22px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="slot A"><div class="win"><i></i><i></i><i></i><i></i><span class="ticks"></span><span class="dia t"></span><span class="dia b"></span></div>
+    <div class="plate"><span class="rail"></span><span class="chev"><b></b><b></b><b></b></span><div class="tag"><span class="live"></span><svg viewBox="0 0 10 12"><rect x="3" y="0" width="4" height="7" rx="2"/><path d="M1 5v1a4 4 0 0 0 8 0V5h-1v1a3 3 0 0 1-6 0V5z"/><rect x="4.5" y="9.5" width="1" height="2.5"/></svg>Caster</div><div class="name" id="a">Caster 1</div></div></div>
+  <div class="slot B"><div class="win"><i></i><i></i><i></i><i></i><span class="ticks"></span><span class="dia t"></span><span class="dia b"></span></div>
+    <div class="plate"><span class="rail"></span><span class="chev"><b></b><b></b><b></b></span><div class="tag">Caster<svg viewBox="0 0 10 12"><rect x="3" y="0" width="4" height="7" rx="2"/><path d="M1 5v1a4 4 0 0 0 8 0V5h-1v1a3 3 0 0 1-6 0V5z"/><rect x="4.5" y="9.5" width="1" height="2.5"/></svg><span class="live"></span></div><div class="name" id="b">Caster 2</div></div></div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    for (const k of ['a', 'b']) if (q.has(k)) document.getElementById(k).textContent = q.get(k);
+  </script>
+</body>
+</html>

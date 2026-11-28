@@ -17,12 +17,12 @@
  */
 
 // X = coin-toss winner, Y = the other player. [who, type, stage]
-// 1) first Stage 1 pick each, 2) 1 ban each, 3) rest of Stage 1, 4) Stage 2.
+// 1) first Stage 1 pick each, 2) 1 ban each, 3) X fills the rest of Stage 1 then Y, 4) X fills Stage 2 then Y ('actMany').
 const FORMAT = [
   ['X', 'pick', 1], ['Y', 'pick', 1],
   ['X', 'ban', 0], ['Y', 'ban', 0],
-  ['X', 'pick', 1], ['Y', 'pick', 1], ['X', 'pick', 1], ['Y', 'pick', 1],
-  ['Y', 'pick', 2], ['X', 'pick', 2], ['Y', 'pick', 2], ['X', 'pick', 2], ['Y', 'pick', 2], ['X', 'pick', 2],
+  ['X', 'pick', 1], ['X', 'pick', 1], ['Y', 'pick', 1], ['Y', 'pick', 1],
+  ['X', 'pick', 2], ['X', 'pick', 2], ['X', 'pick', 2], ['Y', 'pick', 2], ['Y', 'pick', 2], ['Y', 'pick', 2],
 ];
 
 // Testing switch: false = anyone with the link can do everything (no admin/captain keys).
@@ -126,6 +126,33 @@ function doPost(e) {
         if (!ch) throw new Error('No character selected.');
         if (!isAvailable_(state, ch, step.team, step.type)) throw new Error(ch + ' is not available.');
         sheet_('Draft').appendRow([state.actions.length + 1, step.team, step.type, safe_(ch), new Date()]);
+        break;
+      }
+      case 'actMany': {
+        // Lock several picks of one player at once (the rest of their Stage 1 / their Stage 2). All or nothing,
+        // written to the Draft sheet in one go. Same rules as js/draft-core.js.
+        const start = state.actions.length, first = state.sequence[start];
+        if (!state.firstTeam) throw new Error('Flip the coin first.');
+        if (!first) throw new Error('Draft is already complete.');
+        if (!(auth === 'admin' || auth === first.team)) throw new Error("It's not your turn.");
+        if (body.team !== first.team) throw new Error("It's not your turn.");
+        let count = 0;
+        for (let i = start; i < state.sequence.length; i++) {
+          const x = state.sequence[i];
+          if (x.team !== first.team || x.type !== first.type || x.stage !== first.stage) break;
+          count++;
+        }
+        const chars = (Array.isArray(body.chars) ? body.chars : []).map((c) => String(c || '').trim().slice(0, 40)).filter(Boolean);
+        if (!chars.length) throw new Error('No character selected.');
+        if (chars.length > count) throw new Error('Only ' + count + ' left to fill.');
+        const rows = [];
+        chars.forEach((ch) => {
+          if (!isAvailable_(state, ch, first.team, first.type)) throw new Error(ch + ' is not available.');
+          state.actions.push({ team: first.team, type: first.type, char: ch });   // so the next one is checked against it
+          rows.push([state.actions.length, first.team, first.type, safe_(ch), new Date()]);
+        });
+        const draft = sheet_('Draft');
+        draft.getRange(draft.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
         break;
       }
       case 'undo': {

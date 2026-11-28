@@ -28,9 +28,9 @@ throws(() => act('A', 'Jinhsi'), 'A cannot pick Jinhsi');
 throws(() => act('A', 'Jiyan'), 'A cannot pick Jiyan twice');
 act('A', 'Verina');     // mirror allowed
 ok(true, 'mirror pick allowed');
-act('B', 'Jiyan'); act('A', 'Carlotta'); act('B', 'Zani');
-ok(step().stage === 2 && step().team === 'B', 'stage 2 starts with B');
-['Lupa','Changli','Brant','Encore','Phoebe','Lily'].forEach((c, i) => act(i % 2 ? 'A' : 'B', c));
+act('A', 'Carlotta'); act('B', 'Jiyan'); act('B', 'Zani');   // A fills Stage 1, then B
+ok(step().stage === 2 && step().team === 'A', 'stage 2 starts with the coin winner (A)');
+['Lupa','Changli','Brant','Encore','Phoebe','Lily'].forEach((c, i) => act(i < 3 ? 'A' : 'B', c));
 ok(!step(), 'draft complete after 14 steps');
 throws(() => act('A', 'Yinlin'), 'no act after complete');
 throws(() => D.apply(s, { op: 'flip' }), 'no flip mid-draft');

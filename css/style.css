@@ -101,6 +101,7 @@ button, input, select { font: inherit; color: inherit; }
 .res .tag { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag.A { background: var(--a); color: var(--ink); }
 .tag.B { background: var(--b); color: var(--ink); }
+.tag.sel-n { background: var(--gold); color: var(--ink); border-radius: 999px; min-width: 20px; text-align: center; }   /* order of the picks being filled at once */
 
 .lock-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .lock-bar[hidden] { display: none; }

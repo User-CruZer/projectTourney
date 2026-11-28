@@ -28,7 +28,9 @@
 
   let state = null;
   let clockOffset = 0;
-  let selected = null;
+  let selected = [];   // resonators chosen for the current turn (several when a player fills 2-3 slots at once)
+  /** How many slots the current player fills now (1, or 2-3 when filling the rest of a stage; Hologram: always 1). */
+  const groupSize = () => (state && DraftCore.currentGroup && DraftCore.currentGroup(state) ? DraftCore.currentGroup(state).count : 1);
   let elementFilter = 'All';
   let query = '';
   let busy = false;
@@ -87,9 +89,10 @@
       tl.textContent = 'Draft complete';
     } else {
       tl.className = 'turn-label ' + step.team;
+      const n = groupSize();
       tl.textContent = step.type === 'ban'
         ? `${s.teams[step.team]} bans`
-        : `${s.teams[step.team]} picks` + (HOLO ? '' : ` · Stage ${step.stage}`);
+        : `${s.teams[step.team]} picks` + (n > 1 ? ` ${n}` : '') + (HOLO ? '' : ` · Stage ${step.stage}`);
     }
     $('turn-step').textContent = step ? `Step ${s.actions.length + 1} / ${s.sequence.length}` : '';
     $('coin-info').innerHTML = s.firstTeam ? `Coin toss: <b>${esc(s.teams[s.firstTeam])}</b> goes first` : '';
@@ -122,7 +125,8 @@
           const available = acting ? DraftCore.isAvailable(s, c.name, acting) : !perma && uses.length === 0;
           if (!available) cls += ' used';
           if (!acting) cls += ' locked';
-          if (selected === c.name) cls += ' selected';
+          const order = selected.indexOf(c.name);
+          if (order >= 0) { cls += ' selected'; if (groupSize() > 1) tags = `<span class="tag sel-n">${order + 1}</span>` + tags; }
           if (perma) tags += '<span class="tag perma">Perma</span>';
           // Ban tag names the player who can't use it (the opponent of whoever banned it).
           tags += uses.map((u) => u.type === 'ban'
@@ -141,21 +145,28 @@
     const btn = $('lock-btn');
     const verb = step.type === 'ban' ? 'ban' : 'pick';
     btn.className = 'lock-btn' + (step.type === 'ban' ? ' ban' : '');
-    btn.textContent = busy ? 'Locking…' : `Lock ${verb}`;
-    btn.disabled = !selected || busy;
+    const size = groupSize(), n = selected.length;
+    btn.textContent = busy ? 'Locking…' : size > 1 && n > 1 ? `Lock ${n} ${verb}s` : `Lock ${verb}`;
+    btn.disabled = !n || busy;
     // Plain wording, e.g. "JAYNX bans Carlotta → KARLENKA can't use it".
     // Captains see "You" instead of their own name.
     const me = role === 'admin' ? `<b>${esc(state.teams[acting])}</b>` : 'You';
     const opp = `<b>${esc(state.teams[acting === 'A' ? 'B' : 'A'])}</b>`;
     const bans = role === 'admin' ? 'bans' : 'ban';
     const picks = role === 'admin' ? 'picks' : 'pick';
+    const names = selected.map((x) => `<b>${esc(x)}</b>`).join(', ');
+    const forWhat = HOLO ? 'for the team' : `for Stage ${step.stage}`;
     $('lock-info').innerHTML = verb === 'ban'
-      ? (selected
-        ? `${me} ${bans} <b>${esc(selected)}</b> → ${opp} can't use it<span class="tap-hint">or double-tap it to lock</span>`
+      ? (n
+        ? `${me} ${bans} ${names} → ${opp} can't use it<span class="tap-hint">or double-tap it to lock</span>`
         : `${me} ${bans} next: choose a resonator ${opp} can't use`)
-      : (selected
-        ? `${me} ${picks} <b>${esc(selected)}</b> ${HOLO ? 'for the team' : `for Stage ${step.stage}`}<span class="tap-hint">or double-tap it to lock</span>`
-        : `${me} ${picks} next: choose a resonator ${HOLO ? 'for the team' : `for Stage ${step.stage}`}`);
+      : size > 1
+        ? (n
+          ? `${me} ${picks} ${names} ${forWhat} <span class="muted">(${n} of ${size})</span><span class="tap-hint">tap more to add them, then lock — all saved at once</span>`
+          : `${me} ${picks} next: choose up to ${size} resonators ${forWhat}<span class="tap-hint">tap each one, then lock them together</span>`)
+        : (n
+          ? `${me} ${picks} ${names} ${forWhat}<span class="tap-hint">or double-tap it to lock</span>`
+          : `${me} ${picks} next: choose a resonator ${forWhat}`);
   }
 
   const fillIfIdle = (el, v) => { if (document.activeElement !== el && !el.dataset.dirty) el.value = v; };
@@ -262,7 +273,7 @@
     state = next;
     if (next.openAccess && role === 'viewer') { role = 'admin'; updateBadge(); buildAdminLinks(); }
     if (next.now) clockOffset = next.now - Date.now();
-    if (next.actions.length !== prevLen) selected = null;
+    if (next.actions.length !== prevLen) selected = [];
     render();
   }
 
@@ -284,17 +295,29 @@
     const now = Date.now();
     const double = lastTap.name === name && now - lastTap.at < DOUBLE_TAP_MS;
     lastTap = double ? { name: null, at: 0 } : { name, at: now };
+    const size = groupSize();
     if (double) {                                   // second tap: lock in (the Lock button does the checks)
-      if (selected !== name) { selected = name; renderRoster(); renderLockBar(); }
+      if (!selected.includes(name)) {
+        if (size > 1 && selected.length < size) selected.push(name); else if (size === 1) selected = [name];
+        renderRoster(); renderLockBar();
+      }
       $('lock-btn').click();
       return;
     }
-    selected = name === selected ? null : name;
+    if (size > 1) {                                 // filling several slots: tap to add / remove
+      if (selected.includes(name)) selected = selected.filter((x) => x !== name);
+      else if (selected.length < size) selected.push(name);
+      else { toast(`Only ${size} to fill — tap one of your picks to remove it first.`); return; }
+    } else {
+      selected = selected[0] === name ? [] : [name];
+    }
     renderRoster(); renderLockBar();
   });
   $('lock-btn').addEventListener('click', () => {
     const t = actingTeam();
-    if (selected && t) send({ op: 'act', team: t, char: selected });
+    if (!selected.length || !t) return;
+    // one resonator: a normal lock; several: one save for all of them
+    send(selected.length === 1 ? { op: 'act', team: t, char: selected[0] } : { op: 'actMany', team: t, chars: selected.slice() });
   });
   $('element-filter').addEventListener('click', (e) => {
     const chip = e.target.closest('.chip');
@@ -363,7 +386,7 @@
   }));
   $('perma-edit').addEventListener('click', () => {
     permaDraft = new Set(state.permaBans);
-    selected = null;
+    selected = [];
     render();
     $('roster').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });

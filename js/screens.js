@@ -26,7 +26,8 @@
   let state = null;
   let clockOffset = 0;
   let lastCount = null;   // number of actions at the previous update
-  let freshIdx = -1;      // index of a just-locked action (gets the lock-in animation)
+  let freshIdx = -1;      // first index of the just-locked action(s) (they get the lock-in animation)
+  const isFresh = (i) => freshIdx >= 0 && i >= freshIdx;
   const coin = HW.coinToss();   // same coin toss animation as the draft overlay
   const draftDone = HW.draftComplete();   // DRAFT COMPLETE moment after the last lock-in
   const versus = HW.matchIntro();         // VS intro when a new match-up appears
@@ -49,6 +50,7 @@
   function render() {
     const s = state;
     const idx = s.actions.length;
+    const groupCount = (DraftCore.currentGroup && DraftCore.currentGroup(s) || { count: 1 }).count;
 
     // perma bans (same chips as the draft overlay)
     $('perma').innerHTML = s.permaBans.length
@@ -69,14 +71,15 @@
       $('team-' + t).innerHTML = `
         <div class="team-head">
           <span class="label">${only ? 'Team' : 'Teams'}</span>
-          <span class="ban-chip${ban ? '' : ' empty'}${banning ? ' active' : ''}${ban && banI === freshIdx ? ' fresh' : ''}"><span class="tag">Banned</span><span class="nm">${ban ? esc(ban.char) : banning ? 'Banning…' : '—'}</span></span>
+          <span class="ban-chip${ban ? '' : ' empty'}${banning ? ' active' : ''}${ban && isFresh(banI) ? ' fresh' : ''}"><span class="tag">Banned</span><span class="nm">${ban ? esc(ban.char) : banning ? 'Banning…' : '—'}</span></span>
         </div>
         <div class="stage-rows">${stages.map((stage) => {
           const score = s.scores[t][stage - 1];
           const picks = slotsFor(s, t, stage).map((i) => {
             const a = i >= 0 ? s.actions[i] : null;
-            if (a) return `<div class="pick filled${i === freshIdx ? ' fresh' : ''}" style="--el:${elColor(a.char)}"><div class="mono">${mono(a.char)}</div><div class="nm">${esc(a.char)}</div></div>`;
-            return `<div class="pick${i >= 0 && i === idx ? ' active' : ''}"><span class="wait">${i >= 0 && i === idx ? 'Picking…' : '—'}</span></div>`;
+            if (a) return `<div class="pick filled${isFresh(i) ? ' fresh' : ''}" style="--el:${elColor(a.char)}"><div class="mono">${mono(a.char)}</div><div class="nm">${esc(a.char)}</div></div>`;
+            const active = i >= 0 && i >= idx && i < idx + groupCount;   // every slot the player is filling now
+            return `<div class="pick${active ? ' active' : ''}"><span class="wait">${active ? 'Picking…' : '—'}</span></div>`;
           }).join('');
           return `<div class="stage-row">
             <div class="row-label">Stage<b>${stage}</b></div>
@@ -99,8 +102,9 @@
     draftDone(next);
     versus(next);
     winner(next);
-    // Animate only an action that was just locked in (not old picks on page load).
-    freshIdx = lastCount !== null && next.actions.length === lastCount + 1 ? next.actions.length - 1 : -1;
+    // Animate what was just locked in: one action, or a batch of 2-3 saved at once (not old picks on page load).
+    const added = lastCount === null ? 0 : next.actions.length - lastCount;
+    freshIdx = added >= 1 && added <= 3 ? lastCount : -1;   // first index of the new action(s)
     lastCount = next.actions.length;
     render();
     HW.glowLock(next, freshIdx);   // a highlighted player's lock-in: their colour + hearts

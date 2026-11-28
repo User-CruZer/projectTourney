@@ -5,13 +5,13 @@
  */
 (function (global) {
   // X = coin-toss winner, Y = the other player. [who, type, stage]
-  // 1) each player's first Stage 1 pick, 2) 1 ban each, 3) the rest of Stage 1 alternating,
-  // 4) Stage 2 (3 each), started by the player who did NOT start Stage 1.
+  // 1) each player's first Stage 1 pick, 2) 1 ban each, 3) X fills the rest of Stage 1 (2), then Y (2),
+  // 4) X fills Stage 2 (3), then Y (3). Steps 3-4 can be locked several at once ('actMany'): 8 saves in all.
   const FORMAT = [
     ['X', 'pick', 1], ['Y', 'pick', 1],
     ['X', 'ban', 0], ['Y', 'ban', 0],
-    ['X', 'pick', 1], ['Y', 'pick', 1], ['X', 'pick', 1], ['Y', 'pick', 1],
-    ['Y', 'pick', 2], ['X', 'pick', 2], ['Y', 'pick', 2], ['X', 'pick', 2], ['Y', 'pick', 2], ['X', 'pick', 2],
+    ['X', 'pick', 1], ['X', 'pick', 1], ['Y', 'pick', 1], ['Y', 'pick', 1],
+    ['X', 'pick', 2], ['X', 'pick', 2], ['X', 'pick', 2], ['Y', 'pick', 2], ['Y', 'pick', 2], ['Y', 'pick', 2],
   ];
 
   function buildSequence(first) {
@@ -45,6 +45,22 @@
 
   function currentStep(state) {
     return state.sequence[state.actions.length] || null;
+  }
+
+  /**
+   * The current step plus the steps right after it by the same player, of the same type and stage:
+   * { team, type, stage, start, count } — e.g. 2 when a player fills the rest of Stage 1. null when complete.
+   */
+  function currentGroup(state) {
+    const start = state.actions.length, first = state.sequence[start];
+    if (!first) return null;
+    let count = 0;
+    for (let i = start; i < state.sequence.length; i++) {
+      const x = state.sequence[i];
+      if (x.team !== first.team || x.type !== first.type || x.stage !== first.stage) break;
+      count++;
+    }
+    return { team: first.team, type: first.type, stage: first.stage, start, count };
   }
 
   // false = both players may pick the same resonator (mirror picks).
@@ -101,6 +117,21 @@
         s.actions.push({ team: step.team, type: step.type, char: op.char, ts: Date.now() });
         break;
       }
+      case 'actMany': {
+        // Lock several picks of one player at once (up to the empty slots of their current turn). All or nothing.
+        const group = currentGroup(s);
+        const chars = Array.isArray(op.chars) ? op.chars.map((c) => String(c || '').trim()).filter(Boolean) : [];
+        if (!s.firstTeam) throw new Error('Flip the coin first.');
+        if (!group) throw new Error('Draft is already complete.');
+        if (op.team !== group.team) throw new Error("It's not your turn.");
+        if (!chars.length) throw new Error('No character selected.');
+        if (chars.length > group.count) throw new Error('Only ' + group.count + ' left to fill.');
+        for (const ch of chars) {
+          if (!isAvailable(s, ch, group.team, group.type)) throw new Error(ch + ' is not available.');
+          s.actions.push({ team: group.team, type: group.type, char: ch, ts: Date.now() });
+        }
+        break;
+      }
       case 'undo':
         if (!s.actions.length) throw new Error('Nothing to undo.');
         s.actions.pop();
@@ -144,5 +175,5 @@
     return s;
   }
 
-  global.DraftCore = { FORMAT, UNIQUE_PICKS, buildSequence, emptyState, currentStep, isAvailable, banAgainst, apply };
+  global.DraftCore = { FORMAT, UNIQUE_PICKS, buildSequence, emptyState, currentStep, currentGroup, isAvailable, banAgainst, apply };
 })(window);
