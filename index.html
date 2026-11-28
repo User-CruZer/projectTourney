@@ -19,34 +19,48 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/theme.css?v=20261129f" />
-  <link rel="stylesheet" href="css/chooser.css?v=20261129f" />
-  <link rel="stylesheet" href="css/gate.css?v=20261129f" />
+  <link rel="stylesheet" href="css/theme.css?v=20261130c" />
+  <link rel="stylesheet" href="css/chooser.css?v=20261130c" />
+  <link rel="stylesheet" href="css/gate.css?v=20261130c" />
 </head>
 <!-- Start page: pick the tournament. -->
 <body class="chooser">
+  <!-- decoration only: drifting light, a hologram grid floor, rising gold dust (js/chooser.js) -->
+  <div class="bg" aria-hidden="true">
+    <span class="glow g1"></span><span class="glow g2"></span><span class="glow g3"></span>
+    <span class="floor"></span>
+    <span class="dust" id="dust"></span>
+    <span class="vignette"></span>
+  </div>
   <main>
-    <img class="chooser-logo" src="img/logo.png" alt="HoloWastes Tournament" />
-    <p class="chooser-lead">Choose a tournament</p>
+    <div class="logo-wrap"><img class="chooser-logo" src="img/logo.png" alt="HoloWastes Tournament" /><span class="logo-shine" aria-hidden="true"></span></div>
+    <p class="chooser-lead"><span class="lead-line"></span>Choose a tournament<span class="lead-line"></span></p>
     <div class="choices">
       <a class="choice holo" href="hologram.html" data-page="hologram.html" data-name="Hologram">
         <span class="kicker">Tactical Hologram</span>
         <b>Hologram</b>
         <span class="desc">3 random bosses · 1 team of 3 · points per boss</span>
-        <span class="go">Enter →</span>
+        <span class="go">Enter <i>→</i></span>
+        <span class="art" aria-hidden="true">
+          <img src="img/boss-img/inferno-rider.webp" alt="" /><img src="img/boss-img/sigillum.webp" alt="" /><img src="img/boss-img/myriad-snare.webp" alt="" />
+        </span>
+        <span class="scan" aria-hidden="true"></span>
       </a>
       <a class="choice wastes" href="wastes.html" data-page="wastes.html" data-name="Whimpering Wastes">
         <span class="kicker">Pick &amp; ban</span>
         <b>Whimpering Wastes</b>
         <span class="desc">2 stages · 3 picks each per stage · higher total wins</span>
-        <span class="go">Enter →</span>
+        <span class="go">Enter <i>→</i></span>
+        <span class="art" aria-hidden="true">
+          <img src="img/resonator-img/carlotta.webp" alt="" /><img src="img/resonator-img/jinhsi.webp" alt="" /><img src="img/resonator-img/zani.webp" alt="" />
+        </span>
       </a>
     </div>
     <p class="chooser-note">Organizers enter their code; everyone else can watch as a guest. Captains: use the link you were sent.</p>
   </main>
 
-  <script src="js/config.js?v=20261129f"></script>
-  <script src="js/gate.js?v=20261129f"></script>
-  <script src="js/chooser.js?v=20261129f"></script>
+  <script src="js/config.js?v=20261130c"></script>
+  <script src="js/gate.js?v=20261130c"></script>
+  <script src="js/chooser.js?v=20261130c"></script>
 </body>
 </html>
