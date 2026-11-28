@@ -11,13 +11,20 @@
     let listeners = [];
     let timer = null;
 
-    // Reads use JSONP (a <script> tag) instead of fetch: the OBS browser source
-    // blocks fetch to Apps Script with a CORS error, script tags are not subject to CORS.
-    function getState() {
+    // Reads use JSONP (a <script> tag) first: the OBS browser source blocks fetch to Apps Script with a CORS
+    // error, script tags are not subject to CORS. Some phone browsers / ad blockers block that kind of cross-site
+    // script instead, so a failed read is retried right away as a normal fetch (Apps Script allows it from any
+    // site), and whichever way works is used from then on.
+    const READ_TIMEOUT = 10000;
+    let via = 'script';
+    const recent = [];   // the last few checks, for diag()
+    function note(entry) { recent.push(entry); if (recent.length > 8) recent.shift(); }
+
+    function getStateScript() {
       return new Promise((resolve, reject) => {
         const cb = '__hwState' + Date.now() + Math.floor(Math.random() * 1e6);
         const script = document.createElement('script');
-        const timer = setTimeout(() => done(new Error('Timed out')), 15000);
+        const timer = setTimeout(() => done(new Error('Timed out')), READ_TIMEOUT);
         function done(err, data) {
           clearTimeout(timer);
           delete global[cb];
@@ -25,10 +32,52 @@
           err ? reject(err) : resolve(data);
         }
         global[cb] = (data) => done(null, data);
-        script.onerror = () => done(new Error('Could not reach Google Sheets'));
+        script.onerror = () => done(new Error('Blocked or unreachable'));
         script.src = cfg.API_URL + '?callback=' + cb + '&t=' + Date.now();
         document.head.appendChild(script);
       });
+    }
+
+    async function getStateFetch() {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = setTimeout(() => ctrl && ctrl.abort(), READ_TIMEOUT);
+      try {
+        const res = await fetch(cfg.API_URL + '?t=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+        if (!res.ok) throw new Error('Server answered ' + res.status);
+        return await res.json();
+      } catch (e) {
+        throw new Error(e && e.name === 'AbortError' ? 'Timed out' : (e && e.message) || 'No connection');
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    /** One read: the way that worked last time first, the other one as a backup. */
+    async function getState() {
+      const order = via === 'fetch' ? ['fetch', 'script'] : ['script', 'fetch'];
+      let lastErr = null;
+      for (const how of order) {
+        if (how === 'fetch' && typeof fetch !== 'function') continue;
+        const t0 = Date.now();
+        try {
+          const state = await (how === 'fetch' ? getStateFetch() : getStateScript());
+          note({ ok: true, how, ms: Date.now() - t0 });
+          via = how;
+          return state;
+        } catch (e) {
+          note({ ok: false, how, ms: Date.now() - t0, err: e.message });
+          lastErr = e;
+        }
+      }
+      throw lastErr || new Error('No connection');
+    }
+
+    /** Short text about the last few checks (tap the connection pill on the control page). */
+    function diag() {
+      const name = (how) => (how === 'fetch' ? 'backup read' : 'normal read');
+      const sec = (ms) => (ms / 1000).toFixed(1) + 's';
+      const lines = recent.map((r) => (r.ok ? '✓ ' + sec(r.ms) : '✗ ' + r.err.toLowerCase() + ' after ' + sec(r.ms)) + ' (' + name(r.how) + ')');
+      return (lines.length ? 'Last checks: ' + lines.join(' · ') : 'No checks yet') + '. Using: ' + name(via) + '.';
     }
 
     async function send(op) {
@@ -95,7 +144,8 @@
         // and a single slow/failed check isn't an outage: "Reconnecting…" only after 2 in a row.
         if (++failsInARow >= 2) status('offline');
       }
-      const delay = document.hidden ? cfg.POLL_MS * 4 : cfg.POLL_MS;
+      // after a failed check, try again sooner (1 s) so a hiccup is over quickly
+      const delay = document.hidden ? cfg.POLL_MS * 4 : ok ? cfg.POLL_MS : Math.min(cfg.POLL_MS, 1000);
       timer = setTimeout(poll, delay);
     }
 
@@ -113,7 +163,7 @@
     }
 
     // _listen / _receive: for tests (tests/backend.test.js) — add a listener without polling, feed a read in by hand.
-    return { mode: 'sheets', getState, send, subscribe, _listen: (cb) => listeners.push(cb), _receive: emit };
+    return { mode: 'sheets', getState, send, subscribe, diag, _listen: (cb) => listeners.push(cb), _receive: emit };
   }
 
   /* ---------- Local demo (localStorage, syncs across tabs) ---------- */

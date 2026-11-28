@@ -56,13 +56,13 @@
   });
   showPreview('overlay');
 
-  function toast(msg, ok) {
+  function toast(msg, ok, ms) {
     const t = $('toast');
     t.textContent = msg;
     t.className = 'toast' + (ok === 'info' ? ' info' : ok ? ' ok' : '');
     t.hidden = false;
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => (t.hidden = true), 3000);
+    toast._t = setTimeout(() => (t.hidden = true), ms || 3000);
   }
 
   /** Team this browser may act for right now (admin acts for whoever is on turn). */
@@ -454,6 +454,12 @@
     c.className = 'conn ' + e.detail;
     c.querySelector('b').textContent = { live: 'Live · Google Sheets', local: 'Local demo mode', offline: 'Reconnecting…' }[e.detail];
   });
+  // Tap the connection pill: what the last few checks did (helps find out why a device keeps reconnecting).
+  if (backend.diag) {
+    $('conn').title = 'Tap for connection details';
+    $('conn').style.cursor = 'pointer';
+    $('conn').addEventListener('click', () => toast(backend.diag(), 'info', 9000));
+  }
 
   function updateBadge() {
     const badge = $('role-badge');
