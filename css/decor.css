@@ -109,7 +109,7 @@ body.decor .lock-btn:not(:disabled):active { transform: scale(.97); }
 @keyframes d-btn-shine { 0% { left: -50%; } 45%, 100% { left: 130%; } }
 
 /* ---------- "Confirm winner" glows when it's ready ---------- */
-body.decor #bk-confirm:not(:disabled) { animation: d-confirm 2s ease-in-out infinite; }
+body.decor #bk-confirm:not(:disabled):not(.saved) { animation: d-confirm 2s ease-in-out infinite; }
 @keyframes d-confirm { 50% { box-shadow: 0 0 0 3px rgba(232, 197, 71, .22), 0 0 24px rgba(232, 197, 71, .5); } }
 
 /* ---------- toasts slide up ---------- */

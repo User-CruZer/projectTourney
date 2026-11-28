@@ -505,6 +505,8 @@
         hint = `${fmt(ta)} – ${fmt(tb)} → ${ta > tb ? s.teams.A : s.teams.B} ${where}`;
       }
       confirm.disabled = !ok || busy;
+      // this exact result is already saved: still pressable, but no "ready" glow (css/decor.css)
+      confirm.classList.toggle('saved', !!(ok && res && res.w === (ta > tb ? 'A' : 'B')));
       if (!confirm.dataset.armed) confirm.textContent = ok ? `Confirm: ${ta > tb ? s.teams.A : s.teams.B} wins` : 'Confirm winner';
       $('bk-confirm-hint').textContent = hint;
     }
