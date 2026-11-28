@@ -332,15 +332,15 @@ function writeBracketView_(b) {
   const sh = sheetOrCreate_('Bracket', null);
   const rows = [['VIEW ONLY: change the bracket from the admin control page', '', '', '', '', '', ''],
     ['Round', 'Match', 'Top player', 'Top score', 'Bottom player', 'Bottom score', 'Winner']];
-  for (let r = 0; r < BracketCore.ROUNDS; r++) {
-    for (let i = 0; i < BracketCore.count(r); i++) {
-      const p = BracketCore.participants(b, r, i);
-      const res = b.results[BracketCore.mid(r, i)];
-      rows.push([ROUND_NAMES[r], 'M' + (i + 1), safe_(p[0]), res && res.sa != null ? res.sa : '',
-        safe_(p[1]), res && res.sb != null ? res.sb : '', res ? safe_(p[res.w === 'A' ? 0 : 1]) : '']);
-    }
-  }
-  rows.push(['Champion', '', safe_(BracketCore.champion(b)), '', '', '', '']);
+  BracketCore.matchIds().forEach(function (id) {
+    const m = BracketCore.parse(id);
+    const p = BracketCore.participants(b, m.r, m.i);
+    const res = b.results[id];
+    rows.push([BracketCore.isThird(m.r, m.i) ? 'Perebutan Juara 3' : ROUND_NAMES[m.r], BracketCore.isThird(m.r, m.i) ? '' : 'M' + (m.i + 1),
+      safe_(p[0]), res && res.sa != null ? res.sa : '', safe_(p[1]), res && res.sb != null ? res.sb : '', res ? safe_(p[res.w === 'A' ? 0 : 1]) : '']);
+  });
+  const places = BracketCore.standings(b);
+  ['Champion', '2nd place', '3rd place', '4th place'].forEach(function (label, k) { rows.push([label, '', safe_(places[k]), '', '', '', '']); });
   sh.clearContents();
   sh.getRange(1, 1, rows.length, 7).setValues(rows);
   sh.getRange(2, 1, 1, 7).setFontWeight('bold');

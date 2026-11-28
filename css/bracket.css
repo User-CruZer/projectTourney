@@ -308,3 +308,50 @@
 .box.glow { isolation: isolate; }
 .box.glow > .nm, .box.glow > .sc, .box.glow > .box-gif { position: relative; z-index: 1; }
 .box.glow .plate-sparkles { border-radius: 4px; }
+
+/* ----- 3rd place match (semifinal losers), in the middle of the Final column */
+.third-head {
+  position: absolute; width: 280px; text-align: center; white-space: nowrap;
+  font-weight: 800; font-size: 14px; letter-spacing: .2em; text-transform: uppercase; color: var(--bronze, #cd7f32);
+}
+.box.third-box { border-left-color: rgba(205, 127, 50, .55); }
+.box.third-box.win { border-color: rgba(205, 127, 50, .7); border-left-color: var(--bronze, #cd7f32); background: linear-gradient(90deg, rgba(205, 127, 50, .16), #1d1d1d 60%); }
+.box.third-box.win .sc { color: var(--bronze, #cd7f32); }
+.medal { position: absolute; right: -12px; top: -16px; font-size: 26px; filter: drop-shadow(0 0 8px rgba(205, 127, 50, .7)); }
+.box.just-won .medal { animation: bk-medal 1s cubic-bezier(.2, 1.6, .4, 1) .3s both; }
+@keyframes bk-medal { 0% { opacity: 0; transform: translateY(-40px) rotate(-25deg) scale(.5); } 100% { opacity: 1; transform: none; } }
+.win-banner.third { border-color: var(--bronze, #cd7f32); box-shadow: 0 20px 80px rgba(0, 0, 0, .8), 0 0 90px rgba(205, 127, 50, .45); }
+.win-banner.third .wb-sub { color: var(--bronze, #cd7f32); letter-spacing: .3em; }
+.win-banner.third .wb-trophy { font-size: 64px; filter: drop-shadow(0 0 18px rgba(205, 127, 50, .8)); }
+
+/* final standings in the live panel once the champion is decided */
+.lp-places { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.lp-places li { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 4px; background: #181818; border-left: 3px solid var(--line-2); }
+.lp-places .pl-m { flex: none; width: 30px; text-align: center; font-size: 22px; font-weight: 800; color: var(--muted); }
+.lp-places .nm { min-width: 0; flex: 1; font-size: 22px; font-weight: 800; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-places .pl-1 { border-left-color: var(--gold); background: linear-gradient(90deg, rgba(232, 197, 71, .18), #181818); }
+.lp-places .pl-1 .nm { color: #fff6d6; font-size: 26px; }
+.lp-places .pl-2 { border-left-color: #c0c0c0; }
+.lp-places .pl-3 { border-left-color: #cd7f32; }
+.lp-places .tbd .nm { color: var(--muted); font-size: 15px; letter-spacing: .1em; }
+/* a highlighted player (cfg.PLAYER_GLOW) in the standings: their own theme (soft glow, tint, script name, GIF, sparkles) */
+.lp-places li.glow {
+  position: relative; isolation: isolate; overflow: hidden;
+  border-left-color: var(--glow-c);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--glow-c) 22%, #181818), #181818 80%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow-c) 55%, transparent), 0 0 14px color-mix(in srgb, var(--glow-c) 28%, transparent);
+  animation: box-glow 3.2s ease-in-out infinite;
+}
+.lp-places li.glow > :not(.plate-sparkles) { position: relative; z-index: 1; }
+.lp-places li.glow .nm { overflow: visible; text-overflow: clip; font-size: 24px; line-height: 1.2; }
+.lp-places li.glow .pl-m { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--glow-c) 70%, transparent)); }
+.lp-places .pl-gif { flex: none; width: 32px; height: 32px; margin: -4px -4px -4px -2px; border-radius: 6px; object-fit: cover; box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow-c) 70%, transparent); }
+/* a highlighted player keeps their theme on boxes they lost too: still pink, a little faded, no pulsing */
+.box.glow.lose { opacity: .62; animation: none; box-shadow: 0 0 8px color-mix(in srgb, var(--glow-c) 22%, transparent); }
+.box.glow.lose .nm { text-decoration-color: color-mix(in srgb, var(--glow-c) 55%, #6a6a6a); }
+/* the moment they lose: a soft pink flash instead of the shake */
+.box.glow.just-lost { animation: glow-lost 1.6s ease-out; z-index: 2; }
+@keyframes glow-lost {
+  0% { opacity: 1; box-shadow: 0 0 22px color-mix(in srgb, var(--glow-c) 60%, transparent); }
+  100% { opacity: .62; box-shadow: 0 0 8px color-mix(in srgb, var(--glow-c) 22%, transparent); }
+}

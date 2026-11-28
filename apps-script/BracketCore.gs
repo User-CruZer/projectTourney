@@ -8,12 +8,14 @@
  *
  * Bracket data: { players: [16 names], results: { "r-i": { w: "A"|"B", sa, sb } }, current: "r-i" }
  *   r = round (0 = round of 16, 1 = quarterfinal, 2 = semifinal, 3 = final), i = match index.
+ *   "3-1" is the 3rd place match: the two semifinal losers (winner = 3rd, loser = 4th).
  *   w is the winning SIDE (A = top, B = bottom), not a name, so fixing a name
  *   updates every later round automatically.
  */
 var BracketCore = (function () {
   var SIZE = 16;
   var ROUNDS = 4;
+  var THIRD = '3-1';   // 3rd place match (semifinal losers)
   var OPS = ['setPlayers', 'loadMatch', 'confirmWinner', 'setWinner', 'clearResult', 'resetBracket'];
 
   function emptyBracket() {
@@ -29,12 +31,24 @@ var BracketCore = (function () {
     var m = /^(\d)-(\d+)$/.exec(String(id || ''));
     if (!m) return null;
     var r = +m[1], i = +m[2];
+    if (r === ROUNDS - 1 && i === 1) return { r: r, i: i };   // 3rd place match
     return r < ROUNDS && i < count(r) ? { r: r, i: i } : null;
+  }
+
+  function isThird(r, i) { return r === ROUNDS - 1 && i === 1; }
+
+  /** Every match in playing order: rounds, then the 3rd place match, then the final. */
+  function matchIds() {
+    var out = [];
+    for (var r = 0; r < ROUNDS - 1; r++) for (var i = 0; i < count(r); i++) out.push(mid(r, i));
+    out.push(THIRD, mid(ROUNDS - 1, 0));
+    return out;
   }
 
   /** [top, bottom] names for a match ('' when not decided yet). */
   function participants(b, r, i) {
     if (r === 0) return [b.players[2 * i] || '', b.players[2 * i + 1] || ''];
+    if (isThird(r, i)) return [loser(b, r - 1, 0), loser(b, r - 1, 1)];
     return [winner(b, r - 1, 2 * i), winner(b, r - 1, 2 * i + 1)];
   }
 
@@ -45,12 +59,26 @@ var BracketCore = (function () {
     return res.w === 'A' ? p[0] : p[1];
   }
 
+  function loser(b, r, i) {
+    var res = b.results[mid(r, i)];
+    if (!res) return '';
+    var p = participants(b, r, i);
+    return res.w === 'A' ? p[1] : p[0];
+  }
+
   function champion(b) { return winner(b, ROUNDS - 1, 0); }
+
+  /** Final places: [1st, 2nd, 3rd, 4th] ('' while not decided). */
+  function standings(b) {
+    return [winner(b, ROUNDS - 1, 0), loser(b, ROUNDS - 1, 0), winner(b, ROUNDS - 1, 1), loser(b, ROUNDS - 1, 1)];
+  }
 
   /** Later matches that depend on the winner of match (r, i). */
   function downstream(r, i) {
     var out = [];
+    var feedsThird = r < ROUNDS - 1;   // any result up to the semifinals can change who plays for 3rd
     while (r < ROUNDS - 1) { r++; i = Math.floor(i / 2); out.push(mid(r, i)); }
+    if (feedsThird) out.push(THIRD);
     return out;
   }
 
@@ -77,6 +105,10 @@ var BracketCore = (function () {
 
   /** Index in players[] of whoever is on `side` ('A' top / 'B' bottom) of match (r, i), or -1 if undecided. */
   function playerSlot(b, r, i, side) {
+    if (isThird(r, i)) {   // the loser of semifinal 1 (top) / semifinal 2 (bottom)
+      var semi = side === 'A' ? 0 : 1, sr = b.results[mid(r - 1, semi)];
+      return sr ? playerSlot(b, r - 1, semi, sr.w === 'A' ? 'B' : 'A') : -1;
+    }
     var k = 2 * i + (side === 'A' ? 0 : 1);
     if (r === 0) return k;
     var res = b.results[mid(r - 1, k)];
@@ -201,7 +233,7 @@ var BracketCore = (function () {
   }
 
   return {
-    SIZE: SIZE, ROUNDS: ROUNDS, OPS: OPS, emptyBracket: emptyBracket, mid: mid, count: count, parse: parse,
+    SIZE: SIZE, ROUNDS: ROUNDS, THIRD: THIRD, OPS: OPS, isThird: isThird, matchIds: matchIds, loser: loser, standings: standings, emptyBracket: emptyBracket, mid: mid, count: count, parse: parse,
     participants: participants, winner: winner, champion: champion, downstream: downstream,
     total: total, apply: apply, snapshot: snapshot,
     playerSlot: playerSlot, syncTeamsFromBracket: syncTeamsFromBracket, syncBracketFromTeams: syncBracketFromTeams,

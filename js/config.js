@@ -60,6 +60,8 @@ window.TOURNEY_CONFIG = {
 
   // Column titles on the bracket overlay (round of 16, quarterfinal, semifinal, final, champion).
   ROUND_NAMES: ['Penyisihan', 'Perempat Final', 'Semifinal', 'Final', 'Juara'],
+  // Title of the 3rd place match (the two semifinal losers).
+  THIRD_NAME: 'Perebutan Juara 3',
 
   // How often each viewer checks the sheet for changes (ms).
   POLL_MS: 2000,

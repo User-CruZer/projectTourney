@@ -15,7 +15,7 @@ const BOSSES = ['Inferno Rider', 'Sigillum', 'Myriad Snare'];
 
 // sequence
 ok(JSON.stringify(D.buildSequence('B').map((x) => x.team + ' ' + x.type)) ===
-  JSON.stringify(['B pick', 'A pick', 'B ban', 'A ban', 'B pick', 'A pick', 'B pick', 'A pick']), 'sequence for B first');
+  JSON.stringify(['B pick', 'A pick', 'B ban', 'A ban', 'B pick', 'B pick', 'A pick', 'A pick']), 'sequence for B first (each fills the rest of their team at once)');
 ok(D.buildSequence('A').every((x) => x.stage === 1 || x.stage === 0), 'one stage only');
 
 // empty state
@@ -45,10 +45,20 @@ act('A', 'Carlotta');
 ok(!D.isAvailable(s, 'Carlotta', 'B', 'pick') && D.isAvailable(s, 'Carlotta', 'A', 'pick'), 'ban blocks opponent only');
 act('B', 'Jinhsi');
 throws(() => act('A', 'Jiyan'), 'no picking twice');
-act('A', 'Verina'); // mirror
-act('B', 'Jiyan'); act('A', 'Carlotta'); act('B', 'Zani');
-ok(D.currentStep(s) === null && s.actions.length === 8, 'draft complete after 8 steps');
+// A fills the rest of their team (2) at once, then B
+ok(D.currentGroup(s).team === 'A' && D.currentGroup(s).count === 2, 'A fills 2 at once');
+throws(() => D.apply(s, { op: 'actMany', team: 'B', chars: ['Lupa', 'Zani'] }), 'B cannot fill on A turn');
+throws(() => D.apply(s, { op: 'actMany', team: 'A', chars: ['Lupa', 'Zani', 'Brant'] }), 'no more than the 2 empty slots');
+throws(() => D.apply(s, { op: 'actMany', team: 'A', chars: ['Lupa', 'Jinhsi'] }), 'banned-against resonator refused in a batch');
+throws(() => D.apply(s, { op: 'actMany', team: 'A', chars: ['Lupa', 'Lupa'] }), 'same resonator twice refused');
+ok(s.actions.length === 4, 'a refused batch saves nothing');
+s = D.apply(s, { op: 'actMany', team: 'A', chars: ['Verina', 'Lupa'] });   // Verina = mirror pick
+ok(D.currentGroup(s).team === 'B' && D.currentGroup(s).count === 2, 'then B fills 2');
+act('B', 'Jiyan');                                     // single picks still work inside a turn
+s = D.apply(s, { op: 'actMany', team: 'B', chars: ['Zani'] });
+ok(D.currentStep(s) === null && s.actions.length === 8, 'draft complete after 8 picks/bans');
 throws(() => act('A', 'Lupa'), 'no act after complete');
+throws(() => D.apply(s, { op: 'actMany', team: 'A', chars: ['Brant'] }), 'no batch after complete');
 
 // points
 s = D.apply(s, { op: 'setScores', A: ['1', 'x', ''], B: [1, '0', '1'] });

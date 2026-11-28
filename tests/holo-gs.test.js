@@ -14,6 +14,7 @@ ctx.window = ctx; vm.createContext(ctx);
 vm.runInContext(read('js/config.js') + read('js/holo-core.js'), ctx);
 const fmt = eval(gs.match(/const FORMAT = (\[[\s\S]*?\]);/)[1]);
 ok(JSON.stringify(fmt) === JSON.stringify(ctx.DraftCore.FORMAT), 'FORMAT matches js/holo-core.js');
+ok(/case 'actMany':/.test(gs), "apps-script-hologram/Code.gs handles 'actMany'");
 ok(/const REQUIRE_KEYS = true;/.test(gs), 'keys on');
 
 // isAvailable_ gives the same answers as DraftCore.isAvailable

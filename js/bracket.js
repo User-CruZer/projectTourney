@@ -11,6 +11,9 @@
   HW.backdrop($('stage'));
 
   const ROUND_NAMES = cfg.ROUND_NAMES || ['Round of 16', 'Quarterfinal', 'Semifinal', 'Final', 'Champion'];
+  const THIRD_NAME = cfg.THIRD_NAME || '3rd place match';
+  const label = (r, i) => HW.matchLabel(r, i);
+  const isThird = (r, i) => !!(B.isThird && B.isThird(r, i));
 
   // ----- geometry on the 1920x1080 canvas (5 columns: 16, 8, 4, 2, 1 boxes)
   // With the logo (bigger header) the bracket starts lower and its rows are a little tighter.
@@ -59,6 +62,22 @@
     return { name, cls, score, live: !res && b.current === matchId && name && side === 'A' };
   }
 
+  /** 3rd place match box: side 'A' (loser of semifinal 1) or 'B' (loser of semifinal 2). */
+  function thirdInfo(b, side) {
+    const id = B.THIRD, k = side === 'A' ? 0 : 1;
+    const name = B.participants(b, 3, 1)[k];
+    const res = b.results[id];
+    let cls = 'third-box' + (name ? '' : ' empty'), score = '';
+    if (name && fresh.indexOf(B.mid(2, k)) >= 0) cls += ' arrive';   // just dropped down from their semifinal
+    if (res) {
+      cls += res.w === side ? ' win' : ' lose';
+      if (fresh.indexOf(id) >= 0) cls += res.w === side ? ' just-won' : ' just-lost';
+      const sc = side === 'A' ? res.sa : res.sb;
+      if (sc !== null && sc !== undefined && sc !== '') score = scoreTotal([sc]) || String(sc);
+    } else if (b.current === id && name) cls += ' live';
+    return { name, cls, score, live: !res && b.current === id && name && side === 'A', medal: res && res.w === side };
+  }
+
   /** A few soft sparkles (same look as the name plate ones in css/overlay.css). */
   function sparkles(n) {
     let html = '';
@@ -75,13 +94,24 @@
     const out = new Set();
     Object.keys(b.results || {}).forEach((id) => {
       const p = B.parse(id), res = b.results[id];
+      if (p && p.r === B.ROUNDS - 2 && B.THIRD) return;   // semifinal loser: still plays for 3rd place
       const loser = p && res ? B.participants(b, p.r, p.i)[res.w === 'A' ? 1 : 0] : '';
       if (loser) out.add(String(loser).trim().toUpperCase());
     });
     return out;
   }
-  /** Name for the side panels: glowing if highlighted and still in the tournament. */
-  const panelName = (b, name) => knockedOutSet(b).has(String(name || '').trim().toUpperCase()) ? esc(name) : HW.glowName(name);
+  /** One line of the final standings. A highlighted player (cfg.PLAYER_GLOW) keeps their own theme here,
+   *  wherever they finished: glow, script name, GIF and sparkles. */
+  function placeRow(name, k, medal) {
+    const c = name ? HW.glowOf(name) : '';
+    const nm = !name ? `<span class="nm">${k > 1 ? esc(THIRD_NAME) : '—'}</span>`
+      : c ? `<span class="nm roomy">${HW.glowName(name)}</span>` : `<span class="nm">${esc(name)}</span>`;
+    return `<li class="pl-${k + 1}${name ? '' : ' tbd'}${c ? ' glow' : ''}"${c ? ` style="--glow-c:${esc(c)}"` : ''}>` +
+      (c ? sparkles(6) : '') + `<span class="pl-m">${medal}</span>` + (c ? HW.gifImg(name, 'pl-gif') : '') + nm + '</li>';
+  }
+
+  /** Name for the side panels: a highlighted player always keeps their theme. */
+  const panelName = (b, name) => HW.glowName(name);
 
   function render(state) {
     const b = state.bracket || B.emptyBracket();
@@ -89,25 +119,32 @@
     let paths = '';
 
     const knockedOut = knockedOutSet(b);
-    for (let c = 0; c <= 4; c++) {
-      centers[c].forEach((cy, j) => {
-        const info = boxInfo(b, c, j);
-        const h = c === 4 ? CHAMP_H : H;
-        // highlighted player (cfg.PLAYER_GLOW): their boxes glow in their colour until they're knocked out (then all go dark)
+    const boxHtml = (info, c, x, cy, h) => {
+        // highlighted player (cfg.PLAYER_GLOW): every box of theirs keeps their theme, their whole run, win or lose
         const out = knockedOut.has(String(info.name || '').trim().toUpperCase());
-        const glow = info.name && !out ? HW.glowOf(info.name) : '';
-        // a highlighted player was just knocked out here: a soft goodbye ("GG ♡", their GIF fades to grey) before going dark
-        const softOut = info.name && (' ' + info.cls + ' ').includes(' just-lost ') ? HW.glowOf(info.name) : '';
-        const tint = glow || softOut;
-        html += `<div class="box ${info.cls}${glow ? ' glow' : ''}${softOut ? ' soft-out' : ''}" style="left:${colX(c)}px;top:${cy - h / 2}px${tint ? ';--glow-c:' + esc(tint) : ''}">` +
+        const glow = info.name ? HW.glowOf(info.name) : '';
+        // just knocked out here: a little "GG ♡" goodbye tag (not after a semifinal loss: they still play for 3rd place)
+        const softOut = glow && out && (' ' + info.cls + ' ').includes(' just-lost ');
+        return `<div class="box ${info.cls}${glow ? ' glow' : ''}" style="left:${x}px;top:${cy - h / 2}px${glow ? ';--glow-c:' + esc(glow) : ''}">` +
           (c === 4 && info.name ? '<span class="trophy">🏆</span>' : '') +
-          (info.name && (!out || softOut) ? HW.gifImg(info.name, 'box-gif') : '') +   // their picture/GIF (cfg.PLAYER_GIF) while still in
+          (info.medal ? '<span class="medal">🥉</span>' : '') +
+          (info.name ? HW.gifImg(info.name, 'box-gif') : '') +   // their picture/GIF (cfg.PLAYER_GIF)
           (softOut ? '<span class="gg-tag">GG ♡</span>' : '') +
           (glow ? sparkles(c === 4 ? 8 : 5) : '') +   // soft sparkles, like on their name plate
           `<span class="nm">${esc(info.name || (c === 4 ? '?' : '—'))}</span>` +
           (info.score ? `<span class="sc">${esc(info.score)}</span>` : '') +
           (info.live ? '<span class="live-tag">LIVE</span>' : '') + '</div>';
-      });
+    };
+    for (let c = 0; c <= 4; c++) {
+      centers[c].forEach((cy, j) => { html += boxHtml(boxInfo(b, c, j), c, colX(c), cy, c === 4 ? CHAMP_H : H); });
+    }
+
+    // 3rd place match: the two semifinal losers, in the empty middle of the Final column
+    if (B.THIRD) {
+      const cy = centers[4][0], gap = 10;
+      html += `<div class="third-head" style="left:${colX(3)}px;top:${cy - H - gap / 2 - 30}px">🥉 ${esc(THIRD_NAME)}</div>`;
+      html += boxHtml(thirdInfo(b, 'A'), 3, colX(3), cy - H / 2 - gap / 2, H);
+      html += boxHtml(thirdInfo(b, 'B'), 3, colX(3), cy + H / 2 + gap / 2, H);
     }
 
     // connectors: each pair of boxes in column c joins into one box in column c+1
@@ -136,19 +173,20 @@
     if (!p || !res) return;
     const name = B.participants(b, p.r, p.i)[res.w === 'A' ? 0 : 1];
     if (!name) return;
-    const final = p.r === B.ROUNDS - 1;
+    const third = isThird(p.r, p.i);
+    const final = p.r === B.ROUNDS - 1 && !third;
     let el = $('win-banner');
     if (!el) { el = document.createElement('div'); el.id = 'win-banner'; $('stage').appendChild(el); }
     const glowC = HW.glowOf(name);   // highlighted player: the banner is in their colour, with their GIF and hearts
     const brk = $('break-banner'); if (brk) brk.classList.remove('show');   // one banner at a time: the result wins
-    el.className = 'win-banner' + (final ? ' champion' : '') + (glowC ? ' glow-win' : '');
+    el.className = 'win-banner' + (final ? ' champion' : '') + (third ? ' third' : '') + (glowC ? ' glow-win' : '');
     if (glowC) el.style.setProperty('--glow-c', glowC); else el.style.removeProperty('--glow-c');
     el.innerHTML = `
-      <div class="wb-kicker">${esc(ROUND_NAMES[p.r])} · M${p.i + 1}</div>
-      ${final ? '<div class="wb-trophy">🏆</div>' : ''}
+      <div class="wb-kicker">${esc(label(p.r, p.i))}</div>
+      ${final ? '<div class="wb-trophy">🏆</div>' : third ? '<div class="wb-trophy">🥉</div>' : ''}
       ${glowC ? HW.gifImg(name, 'wb-gif') : ''}
       <div class="wb-name${glowC ? ' roomy' : ''}">${HW.glowName(name)}</div>
-      <div class="wb-sub">${final ? 'Champion' : 'Wins · advances to ' + esc(ROUND_NAMES[p.r + 1])}</div>`;
+      <div class="wb-sub">${final ? 'Champion' : third ? 'Takes 3rd place' : 'Wins · advances to ' + esc(ROUND_NAMES[p.r + 1])}</div>`;
     fitText(el.querySelector('.wb-name'), final ? 110 : 84, 36);
     if (glowC) {
       // hearts falling in their colour (more for the title)
@@ -184,6 +222,7 @@
     const pp = B.participants(b, cur.r, cur.i);
     if (res) {
       const w = pp[res.w === 'A' ? 0 : 1];
+      if (isThird(cur.r, cur.i)) return { key: 'res', text: `${w} takes 3rd place`, sub: 'Final result', progress: 1, result: true };
       return cur.r === B.ROUNDS - 1
         ? { key: 'res', text: `${w} is the champion!`, sub: 'Final result', progress: 1, result: true }
         : { key: 'res', text: `${w} wins`, sub: `Advances to ${ROUND_NAMES[cur.r + 1]}`, progress: 1, result: true };
@@ -220,9 +259,9 @@
   function nextMatch(b) {
     const cur = B.parse(b.current);
     if (cur && !b.results[b.current]) return { r: cur.r, i: cur.i, p: B.participants(b, cur.r, cur.i) };
-    for (let r = 0; r < B.ROUNDS; r++) for (let i = 0; i < B.count(r); i++) {
-      const p = B.participants(b, r, i);
-      if (p[0] && p[1] && !b.results[B.mid(r, i)]) return { r, i, p };
+    for (const id of B.matchIds()) {
+      const { r, i } = B.parse(id), p = B.participants(b, r, i);
+      if (p[0] && p[1] && !b.results[id]) return { r, i, p };
     }
     return null;
   }
@@ -243,15 +282,18 @@
       panel.innerHTML = `
         <div class="lp-head"><span class="lp-dot"></span><span class="lp-round">${esc(s.breakLabel || 'Break')}</span></div>
         <div class="lp-clock" id="lp-clock">${bp === 'run' ? HW.clock(s.breakUntil - (Date.now() + clockOffset)) : 'Starting soon'}</div>
-        ${nm ? `<div class="lp-sub">Next · ${esc(ROUND_NAMES[nm.r])} M${nm.i + 1}</div>
+        ${nm ? `<div class="lp-sub">Next · ${esc(label(nm.r, nm.i))}</div>
         <div class="lp-next"><span class="nm">${panelName(b, nm.p[0])}</span><em>vs</em><span class="nm">${panelName(b, nm.p[1])}</span></div>` : ''}`;
       panel.querySelectorAll('.lp-next .nm').forEach((el) => fitText(el, 22, 12));
       if (bp === 'end') fitText($('lp-clock'), 64, 28);
-    } else if (!cur) {
-      key = 'idle';
+    } else if (!cur || (B.champion(b) && b.results[b.current])) {   // nothing loaded, or the champion is decided and the loaded match is done
+      key = 'idle|' + B.standings(b).join('|');
       panel.className = 'live-panel idle';
+      const places = B.standings ? B.standings(b) : [B.champion(b)];
       panel.innerHTML = B.champion(b)
-        ? '<div class="lp-head"><span class="lp-round">Tournament complete</span></div><div class="lp-text">Congratulations!</div>'
+        ? `<div class="lp-head"><span class="lp-round">${places[2] ? 'Final standings' : 'Champion decided'}</span></div>` +
+          `<ol class="lp-places">${['🏆', '🥈', '🥉', '4'].map((m, k) => places.length > k
+            ? placeRow(places[k], k, m) : '').join('')}</ol>`
         : '<div class="lp-head"><span class="lp-round">Live now</span></div><div class="lp-text muted">Waiting for the next match</div>';
     } else {
       const pp = B.participants(b, cur.r, cur.i);
@@ -262,7 +304,7 @@
       const won = (t) => (res ? (res.w === t ? ' won' : ' lost') : '');
       panel.className = 'live-panel' + (ph.result ? ' result' : '');
       panel.innerHTML = `
-        <div class="lp-head"><span class="lp-dot"></span><span class="lp-round">${ph.result ? 'Result' : 'Live now'} · ${esc(ROUND_NAMES[cur.r])} M${cur.i + 1}</span></div>
+        <div class="lp-head"><span class="lp-dot"></span><span class="lp-round">${isThird(cur.r, cur.i) ? '🥉 ' + esc(THIRD_NAME) : (ph.result ? 'Result' : 'Live now') + ' · ' + esc(label(cur.r, cur.i))}</span></div>
         <div class="lp-vs">
           <div class="lp-p A${won('A')}"><span class="nm">${panelName(b, pp[0])}</span><b data-sk="TA">${esc(tot('A'))}</b></div>
           <div class="lp-p B${won('B')}"><span class="nm">${panelName(b, pp[1])}</span><b data-sk="TB">${esc(tot('B'))}</b></div>
@@ -281,15 +323,14 @@
 
     // Up next: playable matches without a result, in bracket order (max 4).
     const ups = [];
-    for (let r = 0; r < B.ROUNDS && ups.length < 4; r++) {
-      for (let i = 0; i < B.count(r) && ups.length < 4; i++) {
-        const id = B.mid(r, i), p = B.participants(b, r, i);
-        if (id !== b.current && p[0] && p[1] && !b.results[id]) ups.push({ r, i, p });
-      }
+    for (const id of B.matchIds()) {
+      if (ups.length >= 4) break;
+      const { r, i } = B.parse(id), p = B.participants(b, r, i);
+      if (id !== b.current && p[0] && p[1] && !b.results[id]) ups.push({ r, i, p });
     }
     next.innerHTML = ups.length
       ? '<div class="np-head">Up next</div>' + ups.map((m) =>
-        `<div class="np-row"><span class="np-round">${esc(ROUND_NAMES[m.r])} M${m.i + 1}</span><span class="np-vs">${panelName(b, m.p[0])} <em>vs</em> ${panelName(b, m.p[1])}</span></div>`).join('')
+        `<div class="np-row"><span class="np-round">${esc(label(m.r, m.i))}</span><span class="np-vs">${panelName(b, m.p[0])} <em>vs</em> ${panelName(b, m.p[1])}</span></div>`).join('')
       : '';
     next.hidden = !ups.length;
     next.querySelectorAll('.np-vs').forEach((el) => fitText(el, 18, 12));

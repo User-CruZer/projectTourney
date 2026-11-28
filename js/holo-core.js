@@ -11,11 +11,11 @@
  */
 (function (global) {
   // X = coin-toss winner, Y = the other player. [who, type, stage]
-  // 1) first pick each, 2) 1 ban each, 3) the rest of the team alternating.
+  // 1) first pick each, 2) 1 ban each, 3) X fills the rest of their team (2) at once, then Y (2).
   const FORMAT = [
     ['X', 'pick', 1], ['Y', 'pick', 1],
     ['X', 'ban', 0], ['Y', 'ban', 0],
-    ['X', 'pick', 1], ['Y', 'pick', 1], ['X', 'pick', 1], ['Y', 'pick', 1],
+    ['X', 'pick', 1], ['X', 'pick', 1], ['Y', 'pick', 1], ['Y', 'pick', 1],
   ];
   const BOSS_COUNT = 3;
 
@@ -61,6 +61,19 @@
 
   function currentStep(state) {
     return state.sequence[state.actions.length] || null;
+  }
+
+  /** The player's current turn: consecutive steps of the same player/type/stage ({ team, type, stage, start, count }), or null. */
+  function currentGroup(state) {
+    const start = state.actions.length, first = state.sequence[start];
+    if (!first) return null;
+    let count = 0;
+    for (let i = start; i < state.sequence.length; i++) {
+      const x = state.sequence[i];
+      if (x.team !== first.team || x.type !== first.type || x.stage !== first.stage) break;
+      count++;
+    }
+    return { team: first.team, type: first.type, stage: first.stage, start, count };
   }
 
   /** Same rules as Whimpering Wastes (see js/draft-core.js). */
@@ -127,6 +140,21 @@
         s.actions.push({ team: step.team, type: step.type, char: op.char, ts: Date.now() });
         break;
       }
+      case 'actMany': {
+        // Lock several picks of one player at once (the rest of their team). All or nothing.
+        const group = currentGroup(s);
+        const chars = Array.isArray(op.chars) ? op.chars.map((c) => String(c || '').trim()).filter(Boolean) : [];
+        if (!s.firstTeam) throw new Error('Flip the coin first.');
+        if (!group) throw new Error('Draft is already complete.');
+        if (op.team !== group.team) throw new Error("It's not your turn.");
+        if (!chars.length) throw new Error('No character selected.');
+        if (chars.length > group.count) throw new Error('Only ' + group.count + ' left to fill.');
+        for (const ch of chars) {
+          if (!isAvailable(s, ch, group.team, group.type)) throw new Error(ch + ' is not available.');
+          s.actions.push({ team: group.team, type: group.type, char: ch, ts: Date.now() });
+        }
+        break;
+      }
       case 'undo':
         if (!s.actions.length) throw new Error('Nothing to undo.');
         s.actions.pop();
@@ -170,6 +198,6 @@
   }
 
   global.DraftCore = {
-    FORMAT, BOSS_COUNT, UNIQUE_PICKS, buildSequence, emptyState, emptyScores, currentStep, isAvailable, banAgainst, apply,
+    FORMAT, BOSS_COUNT, UNIQUE_PICKS, buildSequence, emptyState, emptyScores, currentStep, currentGroup, isAvailable, banAgainst, apply,
   };
 })(window);

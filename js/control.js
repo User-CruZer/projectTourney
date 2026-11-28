@@ -274,6 +274,10 @@
     if (next.openAccess && role === 'viewer') { role = 'admin'; updateBadge(); buildAdminLinks(); }
     if (next.now) clockOffset = next.now - Date.now();
     if (next.actions.length !== prevLen) selected = [];
+    else if (selected.length) {   // e.g. a perma ban added meanwhile: drop choices that can't be locked any more
+      const step = DraftCore.currentStep(next);
+      selected = step ? selected.filter((n) => DraftCore.isAvailable(next, n, step.team, step.type)) : [];
+    }
     render();
   }
 
@@ -298,7 +302,11 @@
     const size = groupSize();
     if (double) {                                   // second tap: lock in (the Lock button does the checks)
       if (!selected.includes(name)) {
-        if (size > 1 && selected.length < size) selected.push(name); else if (size === 1) selected = [name];
+        if (size > 1 && selected.length >= size) {   // all slots already chosen: don't lock the others by surprise
+          toast(`Only ${size} to fill — tap one of your picks to remove it first.`);
+          return;
+        }
+        if (size > 1) selected.push(name); else selected = [name];
         renderRoster(); renderLockBar();
       }
       $('lock-btn').click();
@@ -460,12 +468,12 @@
   let bkSelected = null;            // match id chosen in the "Any match" dropdown
 
   const bracketOf = () => (state && state.bracket) || BK.emptyBracket();
-  const matchName = (r, i) => `${ROUND_NAMES[r]} · M${i + 1}`;
+  const matchName = (r, i) => HW.matchLabel(r, i);
   const fmt = (n) => (n === null || n === undefined || n === '' ? '–' : Number(n).toLocaleString('en-US'));
 
   function allMatches() {
     const out = [];
-    for (let r = 0; r < BK.ROUNDS; r++) for (let i = 0; i < BK.count(r); i++) out.push({ r, i, id: BK.mid(r, i) });
+    BK.matchIds().forEach((id) => { const p = BK.parse(id); out.push({ r: p.r, i: p.i, id, third: BK.isThird(p.r, p.i) }); });
     return out;
   }
 
@@ -491,7 +499,11 @@
       if (ta === null || tb === null) hint = 'Enter and save both stage scores for both players first.';
       else if (HOLO && ta === 0 && tb === 0) hint = 'Tick the boss points first (Points, further down).';
       else if (ta === tb) hint = `Tied ${fmt(ta)} – ${fmt(tb)}: pick the winner with "${pp[0]} wins" or "${pp[1]} wins" below.`;
-      else { ok = true; hint = `${fmt(ta)} – ${fmt(tb)} → ${ta > tb ? s.teams.A : s.teams.B} advances`; }
+      else {
+        ok = true;
+        const where = BK.isThird(cur.r, cur.i) ? 'takes 3rd place' : cur.r === BK.ROUNDS - 1 ? 'wins the title' : 'advances';
+        hint = `${fmt(ta)} – ${fmt(tb)} → ${ta > tb ? s.teams.A : s.teams.B} ${where}`;
+      }
       confirm.disabled = !ok || busy;
       if (!confirm.dataset.armed) confirm.textContent = ok ? `Confirm: ${ta > tb ? s.teams.A : s.teams.B} wins` : 'Confirm winner';
       $('bk-confirm-hint').textContent = hint;
@@ -507,12 +519,19 @@
     const sel = $('bk-match');
     if (document.activeElement !== sel) {
       let html = '';
-      for (let r = 0; r < BK.ROUNDS; r++) {
-        html += `<optgroup label="${esc(ROUND_NAMES[r])}">`;
-        matches.filter((m) => m.r === r).forEach((m) => {
+      // groups in playing order: rounds, the 3rd place match, the final
+      const groups = [];
+      matches.forEach((m) => {
+        const title = m.third ? (cfg.THIRD_NAME || '3rd place match') : ROUND_NAMES[m.r];
+        if (!groups.length || groups[groups.length - 1].title !== title) groups.push({ title, list: [] });
+        groups[groups.length - 1].list.push(m);
+      });
+      for (const g of groups) {
+        html += `<optgroup label="${esc(g.title)}">`;
+        g.list.forEach((m) => {
           const p = BK.participants(b, m.r, m.i);
           const res = b.results[m.id];
-          const label = `M${m.i + 1}: ${p[0] || '?'} vs ${p[1] || '?'}` +
+          const label = `${m.third ? '3rd' : 'M' + (m.i + 1)}: ${p[0] || '?'} vs ${p[1] || '?'}` +
             (res ? ` ✓ ${p[res.w === 'A' ? 0 : 1]}` : '') + (b.current === m.id ? ' (loaded)' : '');
           html += `<option value="${m.id}"${m.id === bkSelected ? ' selected' : ''}>${esc(label)}</option>`;
         });

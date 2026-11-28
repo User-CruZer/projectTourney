@@ -20,11 +20,11 @@
  */
 
 // X = coin-toss winner, Y = the other player. [who, type, stage]
-// 1) first pick each, 2) 1 ban each, 3) the rest of the team alternating (one team of 3 each).
+// 1) first pick each, 2) 1 ban each, 3) X fills the rest of their team (2) at once, then Y (2). One team of 3 each.
 const FORMAT = [
   ['X', 'pick', 1], ['Y', 'pick', 1],
   ['X', 'ban', 0], ['Y', 'ban', 0],
-  ['X', 'pick', 1], ['Y', 'pick', 1], ['X', 'pick', 1], ['Y', 'pick', 1],
+  ['X', 'pick', 1], ['X', 'pick', 1], ['Y', 'pick', 1], ['Y', 'pick', 1],
 ];
 const BOSS_COUNT = 3;
 
@@ -130,6 +130,33 @@ function doPost(e) {
         if (!ch) throw new Error('No character selected.');
         if (!isAvailable_(state, ch, step.team, step.type)) throw new Error(ch + ' is not available.');
         sheet_('Draft').appendRow([state.actions.length + 1, step.team, step.type, safe_(ch), new Date()]);
+        break;
+      }
+      case 'actMany': {
+        // Lock several picks of one player at once (the rest of their team). All or nothing,
+        // written to the Draft sheet in one go. Same rules as js/holo-core.js.
+        const start = state.actions.length, first = state.sequence[start];
+        if (!state.firstTeam) throw new Error('Flip the coin first.');
+        if (!first) throw new Error('Draft is already complete.');
+        if (!(auth === 'admin' || auth === first.team)) throw new Error("It's not your turn.");
+        if (body.team !== first.team) throw new Error("It's not your turn.");
+        let count = 0;
+        for (let i = start; i < state.sequence.length; i++) {
+          const x = state.sequence[i];
+          if (x.team !== first.team || x.type !== first.type || x.stage !== first.stage) break;
+          count++;
+        }
+        const chars = (Array.isArray(body.chars) ? body.chars : []).map((c) => String(c || '').trim().slice(0, 40)).filter(Boolean);
+        if (!chars.length) throw new Error('No character selected.');
+        if (chars.length > count) throw new Error('Only ' + count + ' left to fill.');
+        const rows = [];
+        chars.forEach((ch) => {
+          if (!isAvailable_(state, ch, first.team, first.type)) throw new Error(ch + ' is not available.');
+          state.actions.push({ team: first.team, type: first.type, char: ch });   // so the next one is checked against it
+          rows.push([state.actions.length, first.team, first.type, safe_(ch), new Date()]);
+        });
+        const draft = sheet_('Draft');
+        draft.getRange(draft.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
         break;
       }
       case 'undo': {
@@ -334,15 +361,15 @@ function writeBracketView_(b) {
   const sh = sheetOrCreate_('Bracket', null);
   const rows = [['VIEW ONLY: change the bracket from the admin control page', '', '', '', '', '', ''],
     ['Round', 'Match', 'Top player', 'Top points', 'Bottom player', 'Bottom points', 'Winner']];
-  for (let r = 0; r < BracketCore.ROUNDS; r++) {
-    for (let i = 0; i < BracketCore.count(r); i++) {
-      const p = BracketCore.participants(b, r, i);
-      const res = b.results[BracketCore.mid(r, i)];
-      rows.push([ROUND_NAMES[r], 'M' + (i + 1), safe_(p[0]), res && res.sa != null ? res.sa : '',
-        safe_(p[1]), res && res.sb != null ? res.sb : '', res ? safe_(p[res.w === 'A' ? 0 : 1]) : '']);
-    }
-  }
-  rows.push(['Champion', '', safe_(BracketCore.champion(b)), '', '', '', '']);
+  BracketCore.matchIds().forEach(function (id) {
+    const m = BracketCore.parse(id);
+    const p = BracketCore.participants(b, m.r, m.i);
+    const res = b.results[id];
+    rows.push([BracketCore.isThird(m.r, m.i) ? 'Perebutan Juara 3' : ROUND_NAMES[m.r], BracketCore.isThird(m.r, m.i) ? '' : 'M' + (m.i + 1),
+      safe_(p[0]), res && res.sa != null ? res.sa : '', safe_(p[1]), res && res.sb != null ? res.sb : '', res ? safe_(p[res.w === 'A' ? 0 : 1]) : '']);
+  });
+  const places = BracketCore.standings(b);
+  ['Champion', '2nd place', '3rd place', '4th place'].forEach(function (label, k) { rows.push([label, '', safe_(places[k]), '', '', '', '']); });
   sh.clearContents();
   sh.getRange(1, 1, rows.length, 7).setValues(rows);
   sh.getRange(2, 1, 1, 7).setFontWeight('bold');

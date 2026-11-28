@@ -518,6 +518,9 @@ span.glow-name { display: inline-block; }   /* so ::first-letter works on inline
 @keyframes mw-trophy { 0% { opacity: 0; transform: translateY(-90px) rotate(-30deg) scale(.5); } 100% { opacity: 1; transform: none; } }
 .mw-layer.champion .mw-banner { border-color: var(--gold); box-shadow: 0 24px 90px rgba(0, 0, 0, .8), 0 0 130px rgba(232, 197, 71, .55); }
 .mw-layer.champion .mw-name { font-size: 120px; }
+.mw-layer.third .mw-banner { border-color: #cd7f32; box-shadow: 0 24px 90px rgba(0, 0, 0, .8), 0 0 100px rgba(205, 127, 50, .45); }
+.mw-layer.third .mw-trophy { font-size: 68px; filter: drop-shadow(0 0 18px rgba(205, 127, 50, .8)); }
+.mw-layer.third .mw-sub { color: #cd7f32; }
 .mw-layer.champion .mw-sub { font-size: 32px; letter-spacing: .5em; color: var(--gold); }
 .mw-layer.glow-win .mw-sub, .mw-layer.glow-win .mw-kicker { color: color-mix(in srgb, var(--wc) 75%, #fff); }
 .mw-gif { width: 170px; height: 170px; border-radius: 20px; object-fit: cover; box-shadow: 0 0 0 3px var(--wc), 0 0 26px color-mix(in srgb, var(--wc) 45%, transparent); }

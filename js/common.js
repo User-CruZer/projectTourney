@@ -371,6 +371,13 @@
    * or player names saved. Both sides slam in on a diagonal split, VS crashes in the middle. Not on page load.
    * Returns update(state); call it with every new state.
    */
+  /** "Semifinal · M2", or the 3rd place match title. */
+  function matchLabel(r, i) {
+    const B = global.BracketCore;
+    if (B && B.isThird && B.isThird(r, i)) return cfg.THIRD_NAME || '3rd place match';
+    return `${(cfg.ROUND_NAMES || [])[r] || 'Round ' + (r + 1)} · M${i + 1}`;
+  }
+
   function matchIntro() {
     const $ = (id) => document.getElementById(id);
     let prev = null;
@@ -381,7 +388,7 @@
       if (!p) return '';
       const pp = B.participants(b, p.r, p.i);
       if (pp[0] !== s.teams.A || pp[1] !== s.teams.B) return '';      // names typed by hand, not the bracket match
-      return `${(cfg.ROUND_NAMES || [])[p.r] || 'Round ' + (p.r + 1)} · M${p.i + 1}`;
+      return matchLabel(p.r, p.i);
     }
     function play(s) {
       takeStage('vs-layer');      // e.g. the previous match's winner banner gives way to the new match-up
@@ -444,7 +451,8 @@
       const name = names[res.w === 'A' ? 0 : 1];
       if (!name) return;
       const rounds = cfg.ROUND_NAMES || [];
-      const final = p.r === B.ROUNDS - 1;
+      const third = !!(B.isThird && B.isThird(p.r, p.i));
+      const final = p.r === B.ROUNDS - 1 && !third;
       const glowC = glowOf(name);
       const color = glowC || (res.w === 'A' ? 'var(--a)' : 'var(--b)');
       const fmt = (v) => (v === null || v === undefined || v === '' ? '' : scoreTotal([v]) || String(v));
@@ -466,18 +474,18 @@
           rain += heart ? `<b style="${common};color:${hue};font-size:${Math.round(18 + Math.random() * 28)}px">♥</b>` : `<i style="${common};background:${hue}"></i>`;
         }
       }
-      el.className = 'mw-layer' + (final ? ' champion' : '') + (glowC ? ' glow-win' : '');
+      el.className = 'mw-layer' + (final ? ' champion' : '') + (third ? ' third' : '') + (glowC ? ' glow-win' : '');
       el.style.setProperty('--wc', color);
       el.innerHTML = `
         ${rain ? `<div class="mw-rain">${rain}</div>` : ''}
         <div class="mw-banner">
           <div class="mw-sparks">${sparks}</div>
-          <div class="mw-kicker">${esc(rounds[p.r] || 'Round ' + (p.r + 1))} · M${p.i + 1}</div>
-          ${final ? '<div class="mw-trophy">🏆</div>' : ''}
+          <div class="mw-kicker">${esc(matchLabel(p.r, p.i))}</div>
+          ${final ? '<div class="mw-trophy">🏆</div>' : third ? '<div class="mw-trophy">🥉</div>' : ''}
           ${glowC ? gifImg(name, 'mw-gif') : ''}
           <div class="mw-name${glowC ? ' roomy' : ''}">${glowName(name)}</div>
           ${sa !== '' && sb !== '' ? `<div class="mw-score"><span class="${res.w === 'A' ? 'won' : ''}">${esc(sa)}</span><em>–</em><span class="${res.w === 'B' ? 'won' : ''}">${esc(sb)}</span></div>` : ''}
-          <div class="mw-sub">${final ? 'Champion' : 'Wins · advances to ' + esc(rounds[p.r + 1] || 'the next round')}</div>
+          <div class="mw-sub">${final ? 'Champion' : third ? '3rd place' : 'Wins · advances to ' + esc(rounds[p.r + 1] || 'the next round')}</div>
         </div>`;
       el.hidden = false;
       el.classList.remove('show', 'out'); void el.offsetWidth; el.classList.add('show');
@@ -627,5 +635,5 @@
     if (document.body.classList.contains('control')) document.body.style.paddingTop = '38px';
   }
 
-  global.HW = { cfg, byName, esc, initials, element, elColor, scoreTotal, timerText, clock, fitText, fitCanvas, backdrop, brand, coinToss, slug, portrait, imagesReady, IMG_DIR, bossImg, bossSpinner, scoreWatcher, draftComplete, matchIntro, glowOf, glowName, applyGlow, gifOf, gifImg, glowLock, matchWinner };
+  global.HW = { cfg, byName, esc, initials, element, elColor, scoreTotal, timerText, clock, fitText, fitCanvas, backdrop, brand, coinToss, slug, portrait, imagesReady, IMG_DIR, bossImg, bossSpinner, scoreWatcher, draftComplete, matchIntro, glowOf, glowName, applyGlow, gifOf, gifImg, glowLock, matchWinner, matchLabel };
 })(window);
