@@ -246,3 +246,8 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .pt input:checked + i::after { content: '✓'; color: var(--ink); font-weight: 800; font-size: 18px; }
 .pt input:focus-visible + i { outline: 2px solid var(--text); outline-offset: 2px; }
 .pt input:disabled + i { opacity: .5; }
+
+/* ---------- taps on phones: no blue highlight box (Android Chrome), a light press effect instead ---------- */
+html { -webkit-tap-highlight-color: transparent; }
+.topnav a:active, .chip:active, button:not(:disabled):active { transform: scale(.96); }
+.res:active:not(.used):not(.locked) { filter: brightness(1.2); }   /* roster tiles brighten, never move under a finger */

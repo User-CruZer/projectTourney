@@ -187,3 +187,7 @@ main { position: relative; z-index: 1; width: min(960px, 100%); text-align: cent
   .choice { transform: none !important; }
   .choice:hover::after, .choice:hover .go i { animation: none !important; }
 }
+
+/* taps on phones: no blue highlight box, the card presses in a little instead */
+html { -webkit-tap-highlight-color: transparent; }
+.choice:active { transform: rotateX(var(--rx)) rotateY(var(--ry)) scale(.985); }
